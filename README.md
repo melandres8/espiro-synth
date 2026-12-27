@@ -2,7 +2,7 @@
 
 Pocket synth for the **M5Stack Cardputer-Adv**. Notes glide into each other, and every key draws its own spirograph on the screen.
 
-[![Espiro on a 3D Cardputer-Adv: keys light up, the screen draws figures and the background changes with each sound](docs/espiro.gif)](docs/espiro.mp4?raw=true)
+https://github.com/user-attachments/assets/b5713e2b-debe-4983-a862-4394c9a09f9e
 
 [Download the video with sound](docs/espiro.mp4?raw=true) (40 seconds, 8 MB). It is a simulation: the device is a 3D model, but the screen and the sound come from Espiro's code. The song was recorded in layers: the bass, the chords and the drums are Espiro sounds too, mixed on a computer.
 
