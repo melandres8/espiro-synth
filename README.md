@@ -2,6 +2,10 @@
 
 Sintetizador de bolsillo para la **M5Stack Cardputer-Adv**. Las notas se deslizan de una a otra y cada sonido dibuja su propio espirógrafo en la pantalla.
 
+[![Espiro en una Cardputer-Adv en 3D: las teclas se encienden, la pantalla dibuja figuras y el fondo cambia con cada sonido](docs/espiro.gif)](docs/espiro.mp4)
+
+[Ver el video con sonido](docs/espiro.mp4) (40 segundos). Es una simulación: el aparato es un modelo 3D, pero la pantalla y el sonido salen del código de Espiro. La canción se grabó por capas: el bajo, los acordes y la batería también son sonidos de Espiro, mezclados en el ordenador.
+
 *Pocket synth for the M5Stack Cardputer-Adv: gliding notes, 24 built-in sounds, 8 editable slots and WAV loading from microSD. The on-screen text is in Spanish.*
 
 - 24 sonidos de fábrica y 8 huecos para crear los tuyos
