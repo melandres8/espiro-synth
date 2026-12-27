@@ -1,94 +1,92 @@
 # Espiro
 
-Sintetizador de bolsillo para la **M5Stack Cardputer-Adv**. Las notas se deslizan de una a otra y cada sonido dibuja su propio espirógrafo en la pantalla.
+Pocket synth for the **M5Stack Cardputer-Adv**. Notes glide into each other, and every key draws its own spirograph on the screen.
 
-[![Espiro en una Cardputer-Adv en 3D: las teclas se encienden, la pantalla dibuja figuras y el fondo cambia con cada sonido](docs/espiro.gif)](docs/espiro.mp4)
+[![Espiro on a 3D Cardputer-Adv: keys light up, the screen draws figures and the background changes with each sound](docs/espiro.gif)](docs/espiro.mp4?raw=true)
 
-[Ver el video con sonido](docs/espiro.mp4) (40 segundos). Es una simulación: el aparato es un modelo 3D, pero la pantalla y el sonido salen del código de Espiro. La canción se grabó por capas: el bajo, los acordes y la batería también son sonidos de Espiro, mezclados en el ordenador.
+[Download the video with sound](docs/espiro.mp4?raw=true) (40 seconds, 8 MB). It is a simulation: the device is a 3D model, but the screen and the sound come from Espiro's code. The song was recorded in layers: the bass, the chords and the drums are Espiro sounds too, mixed on a computer.
 
-*Pocket synth for the M5Stack Cardputer-Adv: gliding notes, 24 built-in sounds, 8 editable slots and WAV loading from microSD. The on-screen text is in Spanish.*
+- 24 factory sounds and 8 slots to make your own
+- WAV loading from the microSD card
+- Four glide settings and automatic harmony with two or three voices
+- Effects when you tilt the device
+- Editor for one melody of up to 128 notes, which saves itself
 
-- 24 sonidos de fábrica y 8 huecos para crear los tuyos
-- Carga de WAV desde la microSD
-- Glide en cuatro pasos y armonía automática de dos o tres voces
-- Efectos al inclinar el aparato
-- Editor para una melodía de hasta 128 notas, que se guarda sola
+## Install
 
-## Instalar
+Download the files from [Releases](https://github.com/melandres8/espiro-synth/releases).
 
-Descarga los archivos desde [Releases](https://github.com/melandres8/espiro-synth/releases).
+### With M5Launcher (recommended)
 
-### Con M5Launcher (recomendado)
+1. Copy `Espiro.bin` to the `/apps/` folder of a FAT32 microSD card.
+2. Turn the Cardputer on, press a key to open the [Launcher](https://github.com/bmorcelli/Launcher) menu and go to `SD`, `apps`, `Espiro`, `Install`.
 
-1. Copia `Espiro.bin` a la carpeta `/apps/` de una microSD en FAT32.
-2. Enciende la Cardputer, pulsa una tecla para abrir el menú de [Launcher](https://github.com/bmorcelli/Launcher) y entra en `SD`, `apps`, `Espiro`, `Install`.
+No card reader? In Launcher, open `WUI`, connect it to your Wi-Fi and open `http://launcher.local` on your computer. Upload `Espiro.bin` to the `apps` folder and continue from step 2.
 
-¿Sin lector de tarjetas? En Launcher, entra en `WUI`, conéctalo a tu Wi-Fi y abre `http://launcher.local` en el ordenador. Sube `Espiro.bin` a la carpeta `apps` y sigue desde el paso 2.
+### Over USB, without Launcher
 
-### Por USB, sin Launcher
+> **Warning:** this replaces everything installed on the device, Launcher included, and erases saved settings. Back up the memory first.
 
-> **Atención:** esto reemplaza todo lo que hay instalado, incluido Launcher, y borra los ajustes guardados. Haz antes una copia de la memoria.
-
-Necesitas [uv](https://docs.astral.sh/uv/). Cambia `PUERTO` por el tuyo (`/dev/cu.usbmodem…` en Mac, `/dev/ttyACM0` en Linux, `COM3` en Windows).
+You need [uv](https://docs.astral.sh/uv/). Replace `PORT` with yours (`/dev/cu.usbmodem…` on a Mac, `/dev/ttyACM0` on Linux, `COM3` on Windows).
 
 ```sh
-uvx esptool --port PUERTO read-flash 0 0x800000 copia.bin
-uvx esptool --chip esp32s3 --port PUERTO write-flash 0x0 Espiro-USB-completo.bin
+uvx esptool --port PORT read-flash 0 0x800000 backup.bin
+uvx esptool --chip esp32s3 --port PORT write-flash 0x0 Espiro-USB-full.bin
 ```
 
-Para volver a lo que tenías:
+To go back to what you had:
 
 ```sh
-uvx esptool --chip esp32s3 --port PUERTO write-flash 0x0 copia.bin
+uvx esptool --chip esp32s3 --port PORT write-flash 0x0 backup.bin
 ```
 
-Si no aparece el puerto, apaga la Cardputer, mantén pulsado `G0` y conecta el cable.
+If the port does not show up, turn the Cardputer off, hold `G0` and plug the cable in.
 
-## Teclas
+## Keys
 
-| Tecla | Qué hace |
+| Key | What it does |
 |---|---|
-| `A S D F G H J K L` | Notas naturales, desde Do |
-| `W E T Y U O P` | Sostenidos |
-| `1` a `8` | Elegir sonido del banco |
-| `,` `/` | Sonido anterior y siguiente |
-| `B` | Cambiar de banco |
-| `Z` `X` | Bajar y subir octava |
-| `-` `=` | Volumen |
-| `;` `.` | Brillo del sonido |
-| `Q` | Glide: no, corto, medio, largo. Con «no» puedes tocar acordes |
-| `M` | Armonía: no, dúo, trío |
-| `V` | Activar o apagar los efectos al inclinar |
-| `R` | Crear o editar un sonido |
-| `Espacio` | Reproducir o parar la melodía |
-| `Enter` | Abrir o cerrar el editor de melodías |
+| `A S D F G H J K L` | Natural notes, starting at C |
+| `W E T Y U O P` | Sharps |
+| `1` to `8` | Pick a sound from the bank |
+| `,` `/` | Previous and next sound |
+| `B` | Next bank |
+| `Z` `X` | Octave down and up |
+| `-` `=` | Volume |
+| `;` `.` | Brightness of the sound |
+| `Q` | Glide: off, short, medium, long. With glide off you can play chords |
+| `M` | Harmony: off, duo, trio |
+| `V` | Tilt effects on or off |
+| `R` | Make or edit a sound |
+| `Space` | Play or stop the melody |
+| `Enter` | Open or close the melody editor |
 
-**En el editor de melodías:** toca para escribir. `N` pausa, `,` `/` mover el cursor, `;` `.` duración, `9` `0` tempo, `Del` borrar, `C` dos veces vaciar.
+**In the melody editor:** play to write. `N` rest, `,` `/` move the cursor, `;` `.` note length, `9` `0` tempo, `Del` delete, `C` twice to clear it all.
 
-**En el editor de sonidos:** `;` `.` elegir ajuste, `,` `/` cambiarlo, `Enter` cargar un WAV, `C` dos veces borrar el sonido, `R` guardar y salir. Si editas un sonido de fábrica, se crea una copia en el banco 4.
+**In the sound editor:** `;` `.` pick a setting, `,` `/` change it, `Enter` load a WAV, `C` twice to delete the sound, `R` save and close. Editing a factory sound makes a copy in bank 4.
 
-## Usar tus WAV
+## Use your own WAVs
 
-- Ponlos en `/sonidos` o en la raíz de la microSD. Se muestran hasta 32, con nombres de menos de 55 caracteres.
-- Formato PCM de 8, 16 o 24 bits, mono o estéreo.
-- Son para sonidos cortos. Un WAV de 44,1 kHz cabe entero hasta unos 3 segundos, o menos si falta memoria. Si es más largo, solo se cargan los primeros 1,5 segundos.
-- Deja la tarjeta puesta: el WAV se vuelve a leer al elegir el sonido.
+- Put them in `/sounds` or in the root of the microSD card. Up to 32 are listed, with names shorter than 55 characters.
+- PCM, 8, 16 or 24 bit, mono or stereo.
+- They are meant for short sounds. A 44.1 kHz WAV fits whole up to about 3 seconds, or less if memory is short. If it is longer, only the first 1.5 seconds are loaded.
+- Leave the card in: the WAV is read again when you pick the sound.
 
-## Compatibilidad
+## Compatibility
 
-Hecho para la Cardputer-Adv. En la Cardputer original y la v1.1 no está probado, y sin sensor de movimiento no hay efectos al inclinar.
+Made for the Cardputer-Adv. It is not tested on the original Cardputer or the v1.1, and without a motion sensor there are no tilt effects.
 
-## Compilar
+## Build
 
-Con [PlatformIO](https://platformio.org/):
+With [PlatformIO](https://platformio.org/):
 
 ```sh
-pio run               # compila
-pio run -t upload     # instala por USB; también reemplaza lo que haya
+pio run               # build
+pio run -t upload     # install over USB; this also replaces what is on the device
 ```
 
-## Créditos y licencia
+## Credits and licence
 
-El código de Espiro usa la licencia [MIT](LICENSE). Las bibliotecas que incluye el firmware tienen las suyas: están en [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+Espiro's code is under the [MIT](LICENSE) licence. The libraries in the firmware have their own: see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
-La idea de tocar deslizando notas en una Cardputer viene de [GLIDE](https://github.com/CHARL3X/GLIDE-Synth-Cardputer-ADV), de CHARL3X. Espiro es un proyecto independiente, sin su código ni sus sonidos y sin relación con su autor.
+The idea of playing gliding notes on a Cardputer comes from [GLIDE](https://github.com/CHARL3X/GLIDE-Synth-Cardputer-ADV), by CHARL3X. Espiro is an independent project: it has none of its code or sounds, and no connection with its author.

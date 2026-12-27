@@ -8,7 +8,7 @@
 #include <freertos/task.h>
 #include <freertos/queue.h>
 
-// ---------------------------------------------------------------- Sonidos
+// ---------------------------------------------------------------- Sounds
 enum EngineType : uint8_t {
   ENG_ACID, ENG_SAWS, ENG_RESO, ENG_BASS, ENG_FM, ENG_CHIP, ENG_RING, ENG_PWM,
   ENG_ORGAN, ENG_WIND, ENG_SAMPLE, ENG_COUNT
@@ -18,65 +18,65 @@ struct SoundDef {
   const char* name;
   const char* tag;
   EngineType engine;
-  float shift;               // multiplicador de frecuencia
-  float atk, dec, sus, rel;  // segundos (sus: nivel)
+  float shift;               // frequency multiplier
+  float atk, dec, sus, rel;  // seconds (sus: level)
   float cutoff;              // Hz
-  float envOct;              // octavas que abre el filtro
-  float fdec;                // caida de la envolvente de timbre
-  float damp;                // menor = mas resonancia
-  float p1;                  // ratio FM o anillo / desafinado / ancho de pulso / formante / soplo / bucle
-  float p2;                  // indice FM / recorrido de la formante / inicio del WAV
-  float vib;                 // profundidad de vibrato
-  float penv;                // octavas que cae el tono al empezar
-  float lfoHz;               // velocidad del LFO de timbre
-  float lfoAmt;              // octavas de filtro, o recorrido de formante / pulso
+  float envOct;              // octaves the filter opens
+  float fdec;                // decay of the timbre envelope
+  float damp;                // lower = more resonance
+  float p1;                  // FM or ring ratio / detune / pulse width / formant / breath / loop
+  float p2;                  // FM index / formant sweep / WAV start
+  float vib;                 // vibrato depth
+  float penv;                // octaves the pitch falls at the start
+  float lfoHz;               // timbre LFO speed
+  float lfoAmt;              // octaves of filter, or formant / pulse sweep
   float echo;
   float gain;
-  float drive;               // saturacion tras el filtro (0 = limpio)
+  float drive;               // saturation after the filter (0 = clean)
   float chorus;              // 0-1
-  float room;                // reverberacion
+  float room;                // reverb
   uint8_t r, g, b;
 };
 
-// Tres bancos de fabrica y uno propio, de ocho sonidos cada uno
+// Three factory banks and one of your own, eight sounds each
 static const int BANK_SIZE = 8;
 static const int FACTORY_COUNT = 24;
 static const int USER_COUNT = 8;
 static const int SOUND_COUNT = FACTORY_COUNT + USER_COUNT;
 static const int BANK_COUNT = SOUND_COUNT / BANK_SIZE;
 
-// Timbres suaves: poca saturacion, poco desafinado y parciales afinados con la nota
+// Soft timbres: little saturation, little detune, and partials in tune with the note
 static const SoundDef FACTORY[FACTORY_COUNT] = {
-  // Banco 1
-  {"Acido",       "ACI", ENG_ACID, 0.5f, 0.005f, 0.60f, 0.60f, 0.16f,  460.0f, 2.9f, 0.22f, 0.34f, 0.0f,    0.0f, 0.0f,    0.0f, 1.0f, 0.0f,  0.24f, 1.05f, 1.6f, 0.20f, 0.24f, 170, 240, 60},
-  {"Supersierra", "SUP", ENG_SAWS, 1.0f, 0.014f, 0.60f, 0.80f, 0.40f, 3300.0f, 1.0f, 0.50f, 1.10f, 0.006f,  0.0f, 0.0f,    0.0f, 1.0f, 0.0f,  0.28f, 0.88f, 0.0f, 0.6f,  0.38f, 255, 92, 176},
+  // Bank 1
+  {"Acid",       "ACI", ENG_ACID, 0.5f, 0.005f, 0.60f, 0.60f, 0.16f,  460.0f, 2.9f, 0.22f, 0.34f, 0.0f,    0.0f, 0.0f,    0.0f, 1.0f, 0.0f,  0.24f, 1.05f, 1.6f, 0.20f, 0.24f, 170, 240, 60},
+  {"Supersaw", "SUP", ENG_SAWS, 1.0f, 0.014f, 0.60f, 0.80f, 0.40f, 3300.0f, 1.0f, 0.50f, 1.10f, 0.006f,  0.0f, 0.0f,    0.0f, 1.0f, 0.0f,  0.28f, 0.88f, 0.0f, 0.6f,  0.38f, 255, 92, 176},
   {"Robot",       "ROB", ENG_RESO, 1.0f, 0.010f, 0.50f, 0.85f, 0.18f, 5200.0f, 0.0f, 0.24f, 1.4f,  3.0f,    1.0f, 0.0f,    0.0f, 2.2f, 1.1f,  0.18f, 1.05f, 0.9f, 0.40f, 0.26f, 255, 150, 60},
-  {"Bajo vibra",  "BAJ", ENG_BASS, 0.5f, 0.006f, 0.50f, 0.90f, 0.16f,  620.0f, 0.8f, 0.22f, 0.60f, 0.5f,    0.0f, 0.0f,    0.0f, 3.0f, 1.1f,  0.00f, 1.05f, 1.6f, 0.15f, 0.16f, 80, 230, 130},
+  {"Growl bass",  "GRO", ENG_BASS, 0.5f, 0.006f, 0.50f, 0.90f, 0.16f,  620.0f, 0.8f, 0.22f, 0.60f, 0.5f,    0.0f, 0.0f,    0.0f, 3.0f, 1.1f,  0.00f, 1.05f, 1.6f, 0.15f, 0.16f, 80, 230, 130},
   {"Laser",       "LAS", ENG_FM,   1.0f, 0.004f, 0.60f, 0.45f, 0.35f, 6500.0f, 0.0f, 0.06f, 1.4f,  2.0f,    1.7f, 0.0f,    1.0f, 1.0f, 0.0f,  0.34f, 0.92f, 0.0f, 0.45f, 0.34f, 255, 84, 84},
-  {"Chip arpegio","CHI", ENG_CHIP, 1.0f, 0.004f, 0.30f, 0.70f, 0.14f, 5200.0f, 0.0f, 0.20f, 1.4f,  0.25f,   0.0f, 0.0f,    0.0f, 1.0f, 0.0f,  0.20f, 0.66f, 0.0f, 0.35f, 0.22f, 240, 226, 80},
+  {"Chip arp","CHI", ENG_CHIP, 1.0f, 0.004f, 0.30f, 0.70f, 0.14f, 5200.0f, 0.0f, 0.20f, 1.4f,  0.25f,   0.0f, 0.0f,    0.0f, 1.0f, 0.0f,  0.20f, 0.66f, 0.0f, 0.35f, 0.22f, 240, 226, 80},
   {"Metal",       "MET", ENG_RING, 1.0f, 0.003f, 1.50f, 0.00f, 0.90f, 5800.0f, 0.6f, 0.45f, 1.3f,  3.0f,    0.0f, 0.0f,    0.0f, 1.0f, 0.0f,  0.26f, 1.05f, 0.0f, 0.40f, 0.46f, 84, 220, 240},
-  {"Galaxia",     "GAL", ENG_PWM,  1.0f, 0.220f, 1.00f, 0.85f, 1.00f, 1600.0f, 1.0f, 1.60f, 0.9f,  0.0035f, 0.0f, 0.0015f, 0.0f, 0.40f, 0.30f, 0.34f, 0.92f, 0.0f, 0.8f,  0.52f, 170, 130, 255},
-  // Banco 2
-  {"Organo",      "ORG", ENG_ORGAN,1.0f, 0.008f, 0.40f, 0.95f, 0.12f, 6000.0f, 0.0f, 0.20f, 1.4f,  0.7f,    0.0f, 0.002f,  0.0f, 1.0f, 0.0f,  0.12f, 0.90f, 0.0f, 0.70f, 0.30f, 255, 176, 84},
-  {"Flauta",      "FLA", ENG_WIND, 1.0f, 0.060f, 0.40f, 0.85f, 0.20f, 4200.0f, 0.3f, 0.30f, 1.4f,  0.15f,   0.0f, 0.004f,  0.0f, 1.0f, 0.0f,  0.20f, 1.05f, 0.0f, 0.15f, 0.42f, 130, 230, 200},
-  {"Piano elec",  "PIA", ENG_FM,   1.0f, 0.003f, 1.40f, 0.15f, 0.35f, 5200.0f, 0.0f, 0.35f, 1.4f,  1.0f,    1.2f, 0.0f,    0.0f, 1.0f, 0.0f,  0.16f, 1.00f, 0.0f, 0.50f, 0.28f, 120, 180, 255},
-  {"Campana",     "CAM", ENG_FM,   1.0f, 0.002f, 1.80f, 0.00f, 1.20f, 8000.0f, 0.0f, 0.60f, 1.4f,  4.0f,    1.6f, 0.0f,    0.0f, 1.0f, 0.0f,  0.30f, 0.90f, 0.0f, 0.35f, 0.50f, 250, 220, 130},
-  {"Cuerdas",     "CUE", ENG_SAWS, 1.0f, 0.180f, 0.80f, 0.90f, 0.60f, 2400.0f, 0.4f, 0.90f, 1.2f,  0.008f,  0.0f, 0.002f,  0.0f, 1.0f, 0.0f,  0.20f, 0.88f, 0.0f, 0.80f, 0.50f, 255, 120, 100},
-  {"Trompeta",    "TRO", ENG_SAWS, 1.0f, 0.030f, 0.50f, 0.80f, 0.16f,  950.0f, 1.8f, 0.35f, 0.90f, 0.002f,  0.0f, 0.003f,  0.0f, 1.0f, 0.0f,  0.16f, 1.00f, 1.2f, 0.20f, 0.34f, 255, 200, 50},
-  {"Clavinete",   "CLA", ENG_BASS, 1.0f, 0.002f, 0.50f, 0.00f, 0.10f, 1800.0f, 2.2f, 0.12f, 0.50f, 0.2f,    0.0f, 0.0f,    0.0f, 1.0f, 0.0f,  0.14f, 1.05f, 1.3f, 0.25f, 0.20f, 220, 140, 230},
-  {"Arpa",        "ARP", ENG_PWM,  1.0f, 0.003f, 0.90f, 0.00f, 0.50f, 1400.0f, 2.4f, 0.25f, 1.0f,  0.001f,  0.0f, 0.0f,    0.0f, 0.40f, 0.10f, 0.35f, 1.05f, 0.0f, 0.40f, 0.45f, 150, 240, 150},
-  // Banco 3
-  {"Subgrave",    "SUB", ENG_ORGAN,0.5f, 0.006f, 0.50f, 0.90f, 0.14f,  700.0f, 0.8f, 0.15f, 1.0f,  0.1f,    0.0f, 0.0f,    0.0f, 1.0f, 0.0f,  0.00f, 1.05f, 2.2f, 0.00f, 0.08f, 90, 150, 255},
-  {"Bajo FM",     "BFM", ENG_FM,   0.5f, 0.003f, 0.50f, 0.50f, 0.12f, 4200.0f, 0.0f, 0.15f, 1.4f,  1.0f,    2.4f, 0.0f,    0.0f, 1.0f, 0.0f,  0.06f, 1.05f, 1.2f, 0.20f, 0.14f, 60, 220, 180},
-  {"Coro voces",  "COR", ENG_RESO, 1.0f, 0.150f, 0.60f, 0.90f, 0.50f, 2600.0f, 0.0f, 0.50f, 1.4f,  2.0f,    0.25f,0.004f,  0.0f, 0.30f, 0.30f, 0.24f, 1.00f, 0.0f, 0.90f, 0.50f, 240, 170, 210},
-  {"Viento",      "VIE", ENG_WIND, 1.0f, 0.300f, 1.00f, 0.90f, 0.90f, 1100.0f, 0.6f, 1.20f, 0.25f, 0.95f,   0.0f, 0.0f,    0.0f, 0.25f, 1.0f,  0.30f, 0.90f, 0.0f, 0.60f, 0.60f, 170, 210, 230},
-  {"Sirena",      "SIR", ENG_PWM,  1.0f, 0.040f, 0.50f, 0.90f, 0.30f, 3200.0f, 0.0f, 0.50f, 1.0f,  0.002f,  0.0f, 0.050f,  0.0f, 1.0f, 0.20f, 0.34f, 0.92f, 0.0f, 0.40f, 0.36f, 255, 70, 120},
-  {"Gota",        "GOT", ENG_FM,   1.0f, 0.002f, 0.22f, 0.00f, 0.20f, 6000.0f, 0.0f, 0.05f, 1.4f,  1.0f,    0.4f, 0.0f,   -1.0f, 1.0f, 0.0f,  0.45f, 1.10f, 0.0f, 0.20f, 0.50f, 70, 190, 255},
-  {"Caja musica", "CMU", ENG_RING, 2.0f, 0.002f, 0.70f, 0.00f, 0.50f, 6500.0f, 0.3f, 0.20f, 1.4f,  2.0f,    0.0f, 0.0f,    0.0f, 1.0f, 0.0f,  0.28f, 1.05f, 0.0f, 0.30f, 0.46f, 255, 190, 220},
-  {"Nebulosa",    "NEB", ENG_SAWS, 1.0f, 0.500f, 1.00f, 0.90f, 1.60f,  900.0f, 0.8f, 2.00f, 0.70f, 0.010f,  0.0f, 0.0015f, 0.0f, 0.15f, 0.90f, 0.40f, 0.95f, 0.0f, 1.0f,  0.60f, 130, 110, 255},
+  {"Galaxy",     "GAL", ENG_PWM,  1.0f, 0.220f, 1.00f, 0.85f, 1.00f, 1600.0f, 1.0f, 1.60f, 0.9f,  0.0035f, 0.0f, 0.0015f, 0.0f, 0.40f, 0.30f, 0.34f, 0.92f, 0.0f, 0.8f,  0.52f, 170, 130, 255},
+  // Bank 2
+  {"Organ",      "ORG", ENG_ORGAN,1.0f, 0.008f, 0.40f, 0.95f, 0.12f, 6000.0f, 0.0f, 0.20f, 1.4f,  0.7f,    0.0f, 0.002f,  0.0f, 1.0f, 0.0f,  0.12f, 0.90f, 0.0f, 0.70f, 0.30f, 255, 176, 84},
+  {"Flute",      "FLU", ENG_WIND, 1.0f, 0.060f, 0.40f, 0.85f, 0.20f, 4200.0f, 0.3f, 0.30f, 1.4f,  0.15f,   0.0f, 0.004f,  0.0f, 1.0f, 0.0f,  0.20f, 1.05f, 0.0f, 0.15f, 0.42f, 130, 230, 200},
+  {"E-piano",  "EPI", ENG_FM,   1.0f, 0.003f, 1.40f, 0.15f, 0.35f, 5200.0f, 0.0f, 0.35f, 1.4f,  1.0f,    1.2f, 0.0f,    0.0f, 1.0f, 0.0f,  0.16f, 1.00f, 0.0f, 0.50f, 0.28f, 120, 180, 255},
+  {"Bell",     "BEL", ENG_FM,   1.0f, 0.002f, 1.80f, 0.00f, 1.20f, 8000.0f, 0.0f, 0.60f, 1.4f,  4.0f,    1.6f, 0.0f,    0.0f, 1.0f, 0.0f,  0.30f, 0.90f, 0.0f, 0.35f, 0.50f, 250, 220, 130},
+  {"Strings",     "STR", ENG_SAWS, 1.0f, 0.180f, 0.80f, 0.90f, 0.60f, 2400.0f, 0.4f, 0.90f, 1.2f,  0.008f,  0.0f, 0.002f,  0.0f, 1.0f, 0.0f,  0.20f, 0.88f, 0.0f, 0.80f, 0.50f, 255, 120, 100},
+  {"Trumpet",    "TRU", ENG_SAWS, 1.0f, 0.030f, 0.50f, 0.80f, 0.16f,  950.0f, 1.8f, 0.35f, 0.90f, 0.002f,  0.0f, 0.003f,  0.0f, 1.0f, 0.0f,  0.16f, 1.00f, 1.2f, 0.20f, 0.34f, 255, 200, 50},
+  {"Clavinet",   "CLA", ENG_BASS, 1.0f, 0.002f, 0.50f, 0.00f, 0.10f, 1800.0f, 2.2f, 0.12f, 0.50f, 0.2f,    0.0f, 0.0f,    0.0f, 1.0f, 0.0f,  0.14f, 1.05f, 1.3f, 0.25f, 0.20f, 220, 140, 230},
+  {"Harp",        "HRP", ENG_PWM,  1.0f, 0.003f, 0.90f, 0.00f, 0.50f, 1400.0f, 2.4f, 0.25f, 1.0f,  0.001f,  0.0f, 0.0f,    0.0f, 0.40f, 0.10f, 0.35f, 1.05f, 0.0f, 0.40f, 0.45f, 150, 240, 150},
+  // Bank 3
+  {"Sub bass",    "SUB", ENG_ORGAN,0.5f, 0.006f, 0.50f, 0.90f, 0.14f,  700.0f, 0.8f, 0.15f, 1.0f,  0.1f,    0.0f, 0.0f,    0.0f, 1.0f, 0.0f,  0.00f, 1.05f, 2.2f, 0.00f, 0.08f, 90, 150, 255},
+  {"FM bass",     "FMB", ENG_FM,   0.5f, 0.003f, 0.50f, 0.50f, 0.12f, 4200.0f, 0.0f, 0.15f, 1.4f,  1.0f,    2.4f, 0.0f,    0.0f, 1.0f, 0.0f,  0.06f, 1.05f, 1.2f, 0.20f, 0.14f, 60, 220, 180},
+  {"Voices",  "VOI", ENG_RESO, 1.0f, 0.150f, 0.60f, 0.90f, 0.50f, 2600.0f, 0.0f, 0.50f, 1.4f,  2.0f,    0.25f,0.004f,  0.0f, 0.30f, 0.30f, 0.24f, 1.00f, 0.0f, 0.90f, 0.50f, 240, 170, 210},
+  {"Wind",      "WIN", ENG_WIND, 1.0f, 0.300f, 1.00f, 0.90f, 0.90f, 1100.0f, 0.6f, 1.20f, 0.25f, 0.95f,   0.0f, 0.0f,    0.0f, 0.25f, 1.0f,  0.30f, 0.90f, 0.0f, 0.60f, 0.60f, 170, 210, 230},
+  {"Siren",      "SIR", ENG_PWM,  1.0f, 0.040f, 0.50f, 0.90f, 0.30f, 3200.0f, 0.0f, 0.50f, 1.0f,  0.002f,  0.0f, 0.050f,  0.0f, 1.0f, 0.20f, 0.34f, 0.92f, 0.0f, 0.40f, 0.36f, 255, 70, 120},
+  {"Droplet",        "DRO", ENG_FM,   1.0f, 0.002f, 0.22f, 0.00f, 0.20f, 6000.0f, 0.0f, 0.05f, 1.4f,  1.0f,    0.4f, 0.0f,   -1.0f, 1.0f, 0.0f,  0.45f, 1.10f, 0.0f, 0.20f, 0.50f, 70, 190, 255},
+  {"Music box", "MBX", ENG_RING, 2.0f, 0.002f, 0.70f, 0.00f, 0.50f, 6500.0f, 0.3f, 0.20f, 1.4f,  2.0f,    0.0f, 0.0f,    0.0f, 1.0f, 0.0f,  0.28f, 1.05f, 0.0f, 0.30f, 0.46f, 255, 190, 220},
+  {"Nebula",    "NEB", ENG_SAWS, 1.0f, 0.500f, 1.00f, 0.90f, 1.60f,  900.0f, 0.8f, 2.00f, 0.70f, 0.010f,  0.0f, 0.0015f, 0.0f, 0.15f, 0.90f, 0.40f, 0.95f, 0.0f, 1.0f,  0.60f, 130, 110, 255},
 };
 
-// Banco propio: la pantalla lo edita y el audio lo lee en vivo
+// Your own bank: the screen edits it and the audio reads it live
 static SoundDef userDefs[USER_COUNT];
 static char userName[USER_COUNT][16];
 static char userTag[USER_COUNT][4];
@@ -87,7 +87,7 @@ static inline const SoundDef& soundAt(int s) {
   return s < FACTORY_COUNT ? FACTORY[s] : userDefs[s - FACTORY_COUNT];
 }
 
-// WAV cargado en memoria. El buffer se reserva una vez y nunca se libera.
+// WAV loaded in memory. The buffer is allocated once and never freed.
 static int16_t* sampleBuf = nullptr;
 static int sampleCap = 0;
 static volatile int sampleLen = 0;
@@ -102,21 +102,21 @@ static const int BUF_COUNT = 4;
 static const int VOICE_COUNT = 8;
 static const int ECHO_LEN = 8300;
 static const int FFT_LEN = 1024;
-static const uint32_t MIN_NOTE_MS = 20;   // un toque muy corto tambien suena
-static const int SEQ_KEY = 16;            // voces de la melodia: 16 y 17, tras las 16 teclas
-static const float LOG2_A4 = 8.7813597f;  // log2 de 440 Hz
+static const uint32_t MIN_NOTE_MS = 20;   // a very short tap still sounds
+static const int SEQ_KEY = 16;            // melody voices: 16 and 17, after the 16 keys
+static const float LOG2_A4 = 8.7813597f;  // log2 of 440 Hz
 
-// Glide: cuanto tarda el tono en viajar de una nota a otra
+// Glide: how long the pitch takes to travel from one note to the next
 static const int GLIDE_COUNT = 4;
 static const int GLIDE_DEFAULT = 2;
 static const float GLIDE_SECONDS[GLIDE_COUNT] = {0.0f, 0.035f, 0.090f, 0.220f};
-static const char* const GLIDE_NAMES[GLIDE_COUNT] = {"NO", "CORTO", "MEDIO", "LARGO"};
+static const char* const GLIDE_NAMES[GLIDE_COUNT] = {"OFF", "SHORT", "MEDIUM", "LONG"};
 
-// Armonia: cada nota lleva una o dos voces suaves que forman un acorde mayor o
-// menor de Do mayor. Se afinan con proporciones puras, para que no batan.
+// Harmony: each note carries one or two soft voices that make a major or minor
+// chord of C major. They use pure ratios, so they do not beat.
 static const int HARM_COUNT = 3;
 static const int HARM_DEFAULT = 2;
-static const char* const HARM_NAMES[HARM_COUNT] = {"NO", "DUO", "TRIO"};
+static const char* const HARM_NAMES[HARM_COUNT] = {"OFF", "DUO", "TRIO"};
 static const uint8_t HARM_SEMI_A[12] = {4, 3, 3, 4, 3, 4, 3, 4, 3, 3, 4, 3};
 static const uint8_t HARM_SEMI_B[12] = {7, 8, 7, 7, 7, 7, 8, 7, 8, 7, 7, 8};
 static const float HARM_GAIN = 0.26f;
@@ -129,23 +129,23 @@ struct SynthEvent {
 };
 
 struct Voice {
-  uint8_t stage;   // 0 libre, 1 ataque, 2 caida/sostenido, 3 liberacion
+  uint8_t stage;   // 0 free, 1 attack, 2 decay/sustain, 3 release
   int key;
   uint32_t age;
-  uint32_t tick;   // ms desde el inicio de la nota
+  uint32_t tick;   // ms since the note started
   float freq;
-  float pitch;     // tono actual, log2 de Hz
-  float target;    // tono al que se desliza
-  float slide;     // parte del camino que recorre cada ms
+  float pitch;     // current pitch, log2 of Hz
+  float target;    // pitch it slides to
+  float slide;     // share of the way covered each ms
   float env;
   float fenv;
   float ph[5];
-  float samp;      // posicion en el WAV, negativa = empezar
+  float samp;      // position in the WAV, negative = start
   float ic1, ic2;
-  float harmPh[2];    // fases de las voces de armonia
-  float harmOct[2];   // intervalo actual sobre la nota, en octavas
-  float harmGoal[2];  // intervalo al que se desliza
-  float harmLev[2];   // volumen actual
+  float harmPh[2];    // phases of the harmony voices
+  float harmOct[2];   // current interval over the note, in octaves
+  float harmGoal[2];  // interval it slides to
+  float harmLev[2];   // current volume
 };
 
 static QueueHandle_t eventQueue = nullptr;
@@ -154,24 +154,24 @@ static int16_t pcm[BUF_COUNT][BLOCK_LEN];
 static Voice voices[VOICE_COUNT];
 static int16_t echoBuf[ECHO_LEN];
 static float sineTable[2049];
-static float softTable[2049];   // onda calida de la armonia
+static float softTable[2049];   // warm wave for the harmony
 static int16_t scopeRing[FFT_LEN];
 static volatile uint32_t scopePos = 0;
 
-// Teclas de nota pulsadas ahora mismo, un bit por tecla. La tarea de audio
-// suelta toda voz cuya tecla no este aqui: no depende de ningun aviso.
+// Note keys held right now, one bit per key. The audio task releases every
+// voice whose key is not here: it does not depend on any event.
 static volatile uint32_t heldMask = 0;
 
-// Efectos de la inclinacion: los escribe la pantalla y los lee el audio
+// Tilt effects: the screen writes them and the audio reads them
 static volatile float tiltVib = 0.0f;      // 0-1
 static volatile float tiltWah = 0.0f;      // 0-1
-static volatile float tiltBright = 0.0f;   // -1 a 1
+static volatile float tiltBright = 0.0f;   // -1 to 1
 
-// Tono real que suena, para dibujar el deslizamiento
-static volatile float livePitch = 0.0f;    // log2 de Hz, 0 = aun no ha sonado nada
+// Pitch that really sounds, to draw the slide
+static volatile float livePitch = 0.0f;    // log2 of Hz, 0 = nothing has sounded yet
 static volatile bool liveSounding = false;
 
-// Estado que solo toca la tarea de audio
+// State touched only by the audio task
 static int curSound = 0;
 static int nextSound = 0;
 static float duck = 1.0f;
@@ -196,7 +196,7 @@ static float glideCoef = 1.0f;
 static float glideSeqCoef = 1.0f;
 static int harmLevel = HARM_DEFAULT;
 static float keyPitch[SEQ_KEY];
-static uint32_t keyOrder[SEQ_KEY];     // orden de pulsacion, 0 = suelta
+static uint32_t keyOrder[SEQ_KEY];     // order of the key presses, 0 = released
 static uint32_t orderCounter = 0;
 static float lastKeyPitch = 0.0f;
 static float lastSeqPitch = 0.0f;
@@ -242,7 +242,7 @@ static inline float pulseAt(float p, float dt, float w) {
   if (q < 0.0f) q += 1.0f;
   float s = (p < w) ? 1.0f : -1.0f;
   s += blep(p, dt) - blep(q, dt);
-  return s - (2.0f * w - 1.0f);   // sin componente continua
+  return s - (2.0f * w - 1.0f);   // no DC offset
 }
 
 static inline void advancePhase(float& p, float inc) {
@@ -258,7 +258,7 @@ static float midiFreq(int midi) {
   return 440.0f * powf(2.0f, (float)(midi - 69) / 12.0f);
 }
 
-// ---- Coro: dos copias que se mueven en sentidos opuestos
+// ---- Chorus: two copies that move in opposite directions
 static const int CHORUS_LEN = 1024;
 static float chorusBuf[CHORUS_LEN];
 static int chorusPos = 0;
@@ -275,7 +275,7 @@ static inline float chorusTap(float delaySamples) {
   return a + (b - a) * f;
 }
 
-// ---- Sala: cuatro peines con amortiguacion y dos pasatodo
+// ---- Room: four damped combs and two all-passes
 static float combA[1031];
 static float combB[1187];
 static float combC[1321];
@@ -320,8 +320,8 @@ static void applySound(int s) {
   coefFilt = smoothCoef(d.fdec);
 }
 
-// ---- Armonia
-// Intervalo puro en octavas: 6/5, 5/4, 3/2 y 8/5
+// ---- Harmony
+// Pure interval in octaves: 6/5, 5/4, 3/2 and 8/5
 static float pureInterval(int semitones) {
   switch (semitones) {
     case 3:  return 0.263034f;
@@ -331,7 +331,7 @@ static float pureInterval(int semitones) {
   }
 }
 
-// Elige el acorde de una nota; con snap entra ya afinado, sin deslizarse
+// Picks the chord of a note; with snap it starts in tune, without sliding
 static void setHarmony(Voice& v, float pitch, bool snap) {
   int midi = (int)(69.0f + 12.0f * (pitch - LOG2_A4) + 0.5f);
   if (midi < 0) midi = 0;
@@ -344,7 +344,7 @@ static void setHarmony(Voice& v, float pitch, bool snap) {
   }
 }
 
-// La armonia se aparta cuando los dedos ya forman su propio acorde
+// The harmony steps aside when the fingers already make their own chord
 static bool harmonyFits(const Voice& v) {
   if (harmLevel == 0) return false;
   uint32_t held = heldMask;
@@ -353,7 +353,7 @@ static bool harmonyFits(const Voice& v) {
 }
 
 // ---- Glide
-// Voz mas reciente de las teclas (no de la melodia), -1 si no hay
+// Newest voice from the keys (not the melody), -1 if none
 static int newestKeyVoice(bool heldOnly) {
   int best = -1;
   for (int i = 0; i < VOICE_COUNT; i++) {
@@ -370,10 +370,10 @@ static void applyGlide(int level) {
   glideLevel = level;
   float sec = GLIDE_SECONDS[level];
   glideCoef = (level > 0) ? 1.0f - smoothCoef(sec) : 1.0f;
-  // La melodia se desliza como mucho 45 ms, para que las notas rapidas afinen
+  // The melody slides for 45 ms at most, so fast notes stay in tune
   glideSeqCoef = (level > 0) ? 1.0f - smoothCoef(sec > 0.045f ? 0.045f : sec) : 1.0f;
   if (wasOff && level > 0) {
-    // Con glide suena una sola nota: de un acorde queda la ultima
+    // With glide only one note sounds: the last one of a chord stays
     int keep = newestKeyVoice(true);
     for (int i = 0; i < VOICE_COUNT; i++) {
       Voice& v = voices[i];
@@ -382,7 +382,7 @@ static void applyGlide(int level) {
   }
 }
 
-// Lleva una voz que ya suena hacia otra nota sin cortar la onda
+// Takes a voice that already sounds to another note without cutting the wave
 static void slideVoice(Voice& v, int key, float pitch, bool fresh) {
   v.key = key;
   v.target = pitch;
@@ -441,7 +441,7 @@ static void voiceOn(int key, float freq) {
   }
   Voice& v = voices[pick];
   if (v.stage == 0) {
-    // Los sonidos anchos arrancan con fases al azar para que cada nota respire
+    // Wide sounds start with random phases so each note breathes
     EngineType eng = soundAt(curSound).engine;
     bool loose = eng == ENG_SAWS || eng == ENG_PWM;
     v.env = 0.0f;
@@ -453,7 +453,7 @@ static void voiceOn(int key, float freq) {
       v.harmLev[i] = 0.0f;
     }
   }
-  // Con glide la nota nace en el tono de la anterior y viaja hasta el suyo
+  // With glide the note starts at the pitch of the previous one and travels to its own
   float from = isKey ? lastKeyPitch : lastSeqPitch;
   v.pitch = (glideLevel > 0 && from > 0.0f) ? from : pitch;
   v.target = pitch;
@@ -470,32 +470,32 @@ static void voiceOn(int key, float freq) {
   v.stage = 1;
 }
 
-// ---- Reproductor de melodias: avanza dentro del audio, 1 ms por paso
+// ---- Melody player: runs inside the audio, 1 ms per step
 static const int MEL_MAX = 128;
-static const uint8_t MEL_REST = 0;      // midi 0 = pausa
+static const uint8_t MEL_REST = 0;      // midi 0 = rest
 
 struct MelNote {
   uint8_t midi;
-  uint8_t dur;    // indice de DURATIONS
+  uint8_t dur;    // index into DURATIONS
 };
 
 static const int DUR_COUNT = 8;
-static const uint8_t DURATIONS[DUR_COUNT] = {1, 2, 3, 4, 6, 8, 12, 16};   // en semicorcheas
+static const uint8_t DURATIONS[DUR_COUNT] = {1, 2, 3, 4, 6, 8, 12, 16};   // in sixteenth notes
 
-static MelNote playBuf[MEL_MAX];        // copia que lee el audio; solo se escribe en reposo
+static MelNote playBuf[MEL_MAX];        // copy read by the audio; written only while stopped
 static int playCount = 0;
-static volatile bool seqActive = false; // lo enciende la pantalla y lo apaga el audio
-static volatile int seqMidi = -1;       // nota que suena ahora, -1 ninguna
+static volatile bool seqActive = false; // the screen turns it on and the audio turns it off
+static volatile int seqMidi = -1;       // note that sounds now, -1 none
 static volatile int seqLastMidi = 60;
 static volatile int seqPos = 0;
 static volatile uint32_t seqSerial = 0;
 
-// Solo de la tarea de audio
+// Audio task only
 static bool seqRunning = false;
 static uint32_t seqMask = 0;
 static int seqNext = 0;
 static int seqSlot = 0;
-static float seqLeft = 0.0f;            // semicorcheas que faltan de la nota
+static float seqLeft = 0.0f;            // sixteenths left in the note
 static float seqGate = 0.0f;
 static float seqBpm = 120.0f;
 
@@ -516,7 +516,7 @@ static void seqTick() {
     const MelNote& m = playBuf[seqNext];
     float len = (float)DURATIONS[m.dur];
     seqLeft += len;
-    seqGate = len * 0.15f;              // un respiro para separar notas iguales
+    seqGate = len * 0.15f;              // a breath between equal notes
     if (seqGate > 0.4f) seqGate = 0.4f;
     seqMask = 0;
     seqPos = seqNext;
@@ -538,7 +538,7 @@ static void seqTick() {
   seqLeft -= seqBpm * 4.0f / 60000.0f;
 }
 
-// Voces de armonia: una onda calida y limpia que sigue el volumen de la nota
+// Harmony voices: a warm, clean wave that follows the volume of the note
 static void renderHarmony(Voice& v, float* out, float bend, float env, float envStep, bool fits) {
   for (int h = 0; h < 2; h++) {
     v.harmOct[h] += (v.harmGoal[h] - v.harmOct[h]) * v.slide;
@@ -565,14 +565,14 @@ static void renderHarmony(Voice& v, float* out, float bend, float env, float env
 
 static void renderVoice(Voice& v, float* out, float vibrato, float timbre) {
   const SoundDef& d = soundAt(curSound);
-  // Copias locales: el editor puede cambiar el sonido mientras suena
+  // Local copies: the editor can change the sound while it plays
   const EngineType engine = d.engine;
   const float p1 = d.p1;
   const float p2 = d.p2;
   const float drive = d.drive;
   const float gain = d.gain;
 
-  // El tono viaja en escala musical: igual de suave en graves y agudos
+  // Pitch travels on a musical scale: equally smooth for low and high notes
   if (v.pitch != v.target) {
     v.pitch += (v.target - v.pitch) * v.slide;
     if (fabsf(v.target - v.pitch) < 0.0005f) v.pitch = v.target;
@@ -603,7 +603,7 @@ static void renderVoice(Voice& v, float* out, float vibrato, float timbre) {
   float freq = v.freq * d.shift * bend;
   if (d.penv != 0.0f) freq *= exp2f(d.penv * fe);
   if (engine == ENG_CHIP) {
-    // El arpegio recorre el mismo acorde que la armonia
+    // The arpeggio walks the same chord as the harmony
     float arp[4] = {0.0f, 0.584963f, 1.0f, 0.584963f};
     if (fits) {
       arp[1] = v.harmOct[0];
@@ -616,13 +616,13 @@ static void renderVoice(Voice& v, float* out, float vibrato, float timbre) {
   float inc = freq / (float)RATE_HZ;
   if (inc > 0.42f) inc = 0.42f;
 
-  // El LFO de timbre mueve el filtro, la formante o el ancho de pulso
+  // The timbre LFO moves the filter, the formant or the pulse width
   bool lfoFilter = engine != ENG_RESO && engine != ENG_PWM;
   float track = sqrtf(v.freq / 261.6f);
   float fc = d.cutoff * track * exp2f(d.envOct * fe + brightNow + (lfoFilter ? timbre * d.lfoAmt : 0.0f));
   float damp = d.damp;
   if (tiltWahNow > 0.0f) {
-    // Wah de la inclinacion: lleva el filtro hacia un barrido resonante
+    // Tilt wah: takes the filter to a resonant sweep
     fc *= powf(wahFreq / fc, tiltWahNow);
     if (damp > 0.3f) damp += (0.3f - damp) * tiltWahNow;
   }
@@ -642,16 +642,16 @@ static void renderVoice(Voice& v, float* out, float vibrato, float timbre) {
   if (width < 0.06f) width = 0.06f;
   if (width > 0.94f) width = 0.94f;
   float formant = p1 + d.lfoAmt * timbre;
-  // Parciales de campana; los que no caben en la banda se callan
+  // Bell partials; the ones that do not fit in the band stay silent
   float part2 = (inc * p1 < 0.45f) ? 0.30f : 0.0f;
   float part3 = (inc * 6.0f < 0.45f) ? 0.22f : 0.0f;
   float part4 = (inc * 8.0f < 0.45f) ? 0.18f : 0.0f;
-  // Tubos del organo
+  // Organ pipes
   float pipe2 = (inc * 2.0f < 0.45f) ? 0.24f : 0.0f;
   float pipe3 = (inc * 3.0f < 0.45f) ? 0.24f * p1 : 0.0f;
   float pipe4 = (inc * 4.0f < 0.45f) ? 0.17f * p1 : 0.0f;
 
-  // WAV: a la altura original en Do4
+  // WAV: at its original pitch on C4
   const int16_t* smp = sampleBuf;
   int smpLen = (engine == ENG_SAMPLE && smp && sampleReady) ? sampleLen : 0;
   float smpEnd = (float)(smpLen - 1);
@@ -665,14 +665,14 @@ static void renderVoice(Voice& v, float* out, float vibrato, float timbre) {
     float s = 0.0f;
     switch (engine) {
       case ENG_ACID: {
-        // Sierra con una cuadrada una octava por debajo
+        // Saw with a square one octave below
         s = 0.62f * sawAt(v.ph[0], inc) + 0.22f * pulseAt(v.ph[1], inc * 0.5f, 0.5f);
         advancePhase(v.ph[0], inc);
         advancePhase(v.ph[1], inc * 0.5f);
         break;
       }
       case ENG_SAWS: {
-        // Cinco sierras desafinadas
+        // Five detuned saws
         s = 0.30f * (sawAt(v.ph[0], inc) + sawAt(v.ph[1], incUp) + sawAt(v.ph[2], incDown) +
                      sawAt(v.ph[3], incUpIn) + sawAt(v.ph[4], incDownIn));
         advancePhase(v.ph[0], inc);
@@ -683,7 +683,7 @@ static void renderVoice(Voice& v, float* out, float vibrato, float timbre) {
         break;
       }
       case ENG_RESO: {
-        // Dos formantes reiniciadas en cada ciclo: suena a voz de maquina
+        // Two formants restarted every cycle: sounds like a machine voice
         float p = v.ph[0];
         float f1 = formant + p2 * fe;
         s = (0.55f * sineAt(p * f1) + 0.26f * sineAt(p * f1 * 2.0f)) * (1.0f - p) + 0.45f * sineAt(p);
@@ -691,7 +691,7 @@ static void renderVoice(Voice& v, float* out, float vibrato, float timbre) {
         break;
       }
       case ENG_BASS: {
-        // Dos sierras que baten despacio entre si, mas una cuadrada
+        // Two saws that beat slowly against each other, plus a square
         s = 0.38f * (sawAt(v.ph[0], inc) + sawAt(v.ph[1], inc * 1.004f)) + 0.34f * pulseAt(v.ph[0], inc, p1);
         advancePhase(v.ph[0], inc);
         advancePhase(v.ph[1], inc * 1.004f);
@@ -706,15 +706,15 @@ static void renderVoice(Voice& v, float* out, float vibrato, float timbre) {
         break;
       }
       case ENG_CHIP: {
-        // El pulso se estrecha al sonar y lleva una octava grave
+        // The pulse narrows as it sounds and carries a low octave
         s = 0.58f * pulseAt(v.ph[0], inc, p1 + 0.22f * fe) + 0.24f * pulseAt(v.ph[1], inc * 0.5f, 0.5f);
         advancePhase(v.ph[0], inc);
         advancePhase(v.ph[1], inc * 0.5f);
         break;
       }
       case ENG_RING: {
-        // Campana afinada: todos sus parciales son armonicos de la nota y se
-        // apagan antes cuanto mas agudos, con un golpe de anillo al principio
+        // Tuned bell: all its partials are harmonics of the note and fade sooner
+        // the higher they are, with a ring strike at the start
         float car = sineAt(v.ph[1]);
         s = 0.56f * sineAt(v.ph[0]) + part2 * (0.35f + 0.65f * fe) * car +
             part3 * (0.10f + 0.90f * fe) * sineAt(v.ph[2]) +
@@ -727,7 +727,7 @@ static void renderVoice(Voice& v, float* out, float vibrato, float timbre) {
         break;
       }
       case ENG_PWM: {
-        // Dos pulsos en movimiento, una sierra y un brillo una octava arriba
+        // Two moving pulses, a saw and a shimmer one octave up
         s = 0.34f * (pulseAt(v.ph[0], incUp, width) + pulseAt(v.ph[1], incDown, 1.0f - width)) +
             0.26f * sawAt(v.ph[2], inc) + 0.20f * sineAt(v.ph[3]);
         advancePhase(v.ph[0], incUp);
@@ -737,7 +737,7 @@ static void renderVoice(Voice& v, float* out, float vibrato, float timbre) {
         break;
       }
       case ENG_ORGAN: {
-        // Cinco tubos: fundamental, octava grave y tres armonicos
+        // Five pipes: fundamental, low octave and three harmonics
         s = 0.40f * sineAt(v.ph[0]) + pipe2 * sineAt(v.ph[1]) + pipe3 * sineAt(v.ph[2]) +
             pipe4 * sineAt(v.ph[3]) + 0.20f * sineAt(v.ph[4]);
         advancePhase(v.ph[0], inc);
@@ -748,7 +748,7 @@ static void renderVoice(Voice& v, float* out, float vibrato, float timbre) {
         break;
       }
       case ENG_WIND: {
-        // Tono redondo mezclado con aire
+        // Round tone mixed with air
         s = (1.0f - p1) * 0.85f * softAt(v.ph[0]) + p1 * 0.95f * noiseNext();
         advancePhase(v.ph[0], inc);
         break;
@@ -788,7 +788,7 @@ static void renderVoice(Voice& v, float* out, float vibrato, float timbre) {
   v.env = envEnd;
   v.fenv = feEnd;
   v.samp = sp;
-  // Un WAV sin bucle que llega al final suelta la nota solo
+  // A WAV without loop that reaches its end releases the note by itself
   if (smpLen > 0 && !smpLoop && sp >= smpEnd && (v.stage == 1 || v.stage == 2)) v.stage = 3;
   if (finished) v.stage = 0;
 }
@@ -811,7 +811,7 @@ static void handleEvents() {
         seqBpm = e.value;
         seqLeft = 0.0f;
         seqMask = 0;
-        lastSeqPitch = 0.0f;   // la primera nota entra afinada
+        lastSeqPitch = 0.0f;   // the first note starts in tune
         seqRunning = true;
         break;
       case EV_STOP:
@@ -827,14 +827,14 @@ static void handleEvents() {
         harmLevel = e.key;
         break;
       case EV_REFRESH:
-        applySound(curSound);   // el editor cambio los tiempos
+        applySound(curSound);   // the editor changed the times
         break;
     }
   }
 }
 
-// Suelta toda voz cuya tecla ya no esta pulsada. Con glide, si queda otra
-// tecla pulsada, la voz vuelve deslizandose hasta ella.
+// Releases every voice whose key is no longer held. With glide, if another key
+// is still held, the voice slides back to it.
 static void releaseVoices() {
   uint32_t held = heldMask | seqMask;
   int back = -1;
@@ -852,13 +852,13 @@ static void releaseVoices() {
   }
 }
 
-// Acerca un efecto a su valor sin saltos; al soltarlo llega a cero exacto
+// Moves an effect towards its value without jumps; released, it reaches exact zero
 static void glideEffect(float& now, float target) {
   now += (target - now) * 0.03f;
   if (target == 0.0f && now < 0.0005f) now = 0.0f;
 }
 
-// Cuenta a la pantalla el tono de la voz mas reciente
+// Tells the screen the pitch of the newest voice
 static void publishPitch() {
   int best = -1;
   for (int i = 0; i < VOICE_COUNT; i++) {
@@ -875,7 +875,7 @@ static void renderBlock(int16_t* dst) {
   for (int off = 0; off < BLOCK_LEN; off += CTRL_LEN) {
     seqTick();
     releaseVoices();
-    // Cambio de sonido con un fundido de 4 ms; las notas sostenidas suenan con el nuevo
+    // Sound change with a 4 ms fade; held notes go on with the new one
     if (nextSound != curSound && duck <= 0.0f) {
       applySound(nextSound);
       for (int i = 0; i < VOICE_COUNT; i++) {
@@ -893,7 +893,7 @@ static void renderBlock(int16_t* dst) {
     float duckStep = (nextSound != curSound) ? -1.0f / 128.0f : 1.0f / 128.0f;
     const SoundDef& snd = soundAt(curSound);
 
-    // El brillo de los controles y el de la inclinacion se suman
+    // The brightness from the keys and from the tilt add up
     float brightSum = brightTarget + 2.0f * tiltBright;
     if (brightSum > 2.9f) brightSum = 2.9f;
     if (brightSum < -2.9f) brightSum = -2.9f;
@@ -927,14 +927,14 @@ static void renderBlock(int16_t* dst) {
       if (duck < 0.0f) duck = 0.0f;
       float dry = mix[n] * 0.34f * duck;
 
-      // Coro
+      // Chorus
       chorusBuf[chorusPos] = dry;
       chorusDelay += chorusStep;
       float copies = chorusTap(chorusDelay) + chorusTap(840.0f - chorusDelay);
       chorusPos = (chorusPos + 1) & (CHORUS_LEN - 1);
       dry = dry * (1.0f - 0.25f * chorusNow) + copies * 0.5f * chorusNow;
 
-      // Eco
+      // Echo
       float wet = (float)echoBuf[echoPos] / 32768.0f;
       float fb = dry + wet * 0.36f;
       if (fb > 0.99f) fb = 0.99f;
@@ -942,15 +942,15 @@ static void renderBlock(int16_t* dst) {
       echoBuf[echoPos] = (int16_t)(fb * 32767.0f);
       if (++echoPos >= ECHO_LEN) echoPos = 0;
 
-      // Sala
+      // Room
       float x = dry + wet * echoNow;
       x += roomTick(x) * roomNow;
 
-      // Quita el retumbe que el altavoz no puede dar
+      // Removes the rumble the speaker cannot play
       rumble += (x - rumble) * 0.014f;
       x -= rumble;
 
-      // Limitador: los acordes grandes no se rompen ni ensucian
+      // Limiter: big chords do not break or get dirty
       float mag = fabsf(x);
       peakNow *= 0.9998f;
       if (mag > peakNow) peakNow = mag;
@@ -995,7 +995,7 @@ static void sendEvent(EventType type, int key, float value) {
   xQueueSend(eventQueue, &e, pdMS_TO_TICKS(20));
 }
 
-// ---------------------------------------------------------------- Analisis del sonido
+// ---------------------------------------------------------------- Sound analysis
 static const int BAR_COUNT = 38;
 static float fftRe[FFT_LEN];
 static float fftIm[FFT_LEN];
@@ -1095,7 +1095,7 @@ static void updateSpectrum() {
   }
 }
 
-// ---------------------------------------------------------------- Teclado
+// ---------------------------------------------------------------- Keyboard
 static const int NOTE_KEYS = 16;
 static const char NOTE_CHARS[NOTE_KEYS + 1] = "awsedftgyhujkolp";
 
@@ -1109,9 +1109,9 @@ enum ExtraId {
 };
 
 static bool noteDown[NOTE_KEYS];
-static int noteMidi[NOTE_KEYS];        // nota real con la que se pulso cada tecla
-static uint32_t noteOrder[NOTE_KEYS];  // orden en que se pulsaron
-static int shownMidi = 60;             // nota que se ve en grande
+static int noteMidi[NOTE_KEYS];        // real note each key was pressed with
+static uint32_t noteOrder[NOTE_KEYS];  // order they were pressed in
+static int shownMidi = 60;             // note shown large
 static bool ctrlDown[CT_COUNT];
 static uint32_t ctrlRepeat[CT_COUNT];
 static bool extraDown[EX_COUNT];
@@ -1125,12 +1125,12 @@ static int uiGlide = GLIDE_DEFAULT;
 static int uiHarm = HARM_DEFAULT;
 static uint32_t lastNoteMs = 0;
 static int lastNoteKey = 0;
-static uint32_t noteSerial = 0;   // cuenta las notas tocadas
+static uint32_t noteSerial = 0;   // counts the notes played
 static bool ready = false;
 static uint32_t lastFrameMs = 0;
 
-// ---------------------------------------------------------------- Melodia
-static const char* const NOTE_NAMES[12] = {"Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"};
+// ---------------------------------------------------------------- Melody
+static const char* const NOTE_NAMES[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const int BPM_MIN = 40;
 static const int BPM_MAX = 240;
 static const uint8_t SAVE_VERSION = 1;
@@ -1139,16 +1139,16 @@ static const char* const SAVE_SPACE = "espiro_mel";
 static bool melodyMode = false;
 static MelNote melody[MEL_MAX];
 static int melCount = 0;
-static int melCursor = 0;   // se escribe delante de esta nota
-static int melView = 0;     // primera nota visible
-static int melDur = 3;      // negra
+static int melCursor = 0;   // writing happens before this note
+static int melView = 0;     // first visible note
+static int melDur = 3;      // quarter note
 static int melBpm = 120;
 static bool melDirty = false;
 static uint32_t melDirtyMs = 0;
 static uint32_t clearAskMs = 0;
 static const char* sayText = nullptr;
 static uint32_t sayMs = 0;
-static int litKey = -1;            // tecla que ilumina la melodia al sonar
+static int litKey = -1;            // key lit by the melody as it plays
 static uint32_t seenSeqSerial = 0;
 
 static void say(const char* text) {
@@ -1156,12 +1156,12 @@ static void say(const char* text) {
   sayMs = millis();
 }
 
-// ---------------------------------------------------------------- Inclinacion
-// La postura al abrir la app es el centro. Hacia un lado hay vibrato, hacia el
-// otro wah, y adelante o atras cambia el brillo.
+// ---------------------------------------------------------------- Tilt
+// The pose when the app opens is the centre. One side gives vibrato, the other
+// gives wah, and forwards or backwards changes the brightness.
 static const int TILT_CAL_FRAMES = 10;
 static bool tiltOn = true;
-static bool tiltSeen = false;     // ya llego una lectura valida
+static bool tiltSeen = false;     // a valid reading has arrived
 static float accX = 0.0f, accY = 0.0f, accZ = 0.0f;
 static int tiltCal = 0;
 static float tiltZeroA = 0.0f;
@@ -1186,7 +1186,7 @@ static float wrapDegrees(float a) {
   return a;
 }
 
-// Grados a -1..1, con una zona quieta en el centro
+// Degrees to -1..1, with a quiet zone in the centre
 static float tiltAmount(float deg) {
   float m = (fabsf(deg) - 9.0f) / 25.0f;
   if (m <= 0.0f) return 0.0f;
@@ -1206,7 +1206,7 @@ static void updateTilt() {
     accY = y;
     accZ = z;
   }
-  // Suaviza los golpes de los dedos en las teclas
+  // Smooths the taps of the fingers on the keys
   accX += (x - accX) * 0.22f;
   accY += (y - accY) * 0.22f;
   accZ += (z - accZ) * 0.22f;
@@ -1231,18 +1231,18 @@ static void updateTilt() {
 
 static void toggleTilt() {
   if (!M5.Imu.isEnabled()) {
-    say("Sin sensor de inclinacion");
+    say("No tilt sensor");
     return;
   }
   tiltOn = !tiltOn;
   tiltSeen = false;
   centerTilt();
-  say(tiltOn ? "Inclinacion activa y centrada" : "Inclinacion apagada");
+  say(tiltOn ? "Tilt on and centred" : "Tilt off");
 }
 
 static void cycleGlide() {
   static const char* const texts[GLIDE_COUNT] = {
-    "Sin glide: puedes tocar acordes", "Glide corto", "Glide medio", "Glide largo"};
+    "Glide off: you can play chords", "Short glide", "Medium glide", "Long glide"};
   uiGlide = (uiGlide + 1) % GLIDE_COUNT;
   sendEvent(EV_GLIDE, uiGlide, 0.0f);
   say(texts[uiGlide]);
@@ -1250,7 +1250,7 @@ static void cycleGlide() {
 
 static void cycleHarmony() {
   static const char* const texts[HARM_COUNT] = {
-    "Sin armonia: solo tu nota", "Armonia duo: suma una tercera", "Armonia trio: acorde completo"};
+    "Harmony off: just your note", "Duo harmony: adds a third", "Trio harmony: a full chord"};
   uiHarm = (uiHarm + 1) % HARM_COUNT;
   sendEvent(EV_HARM, uiHarm, 0.0f);
   say(texts[uiHarm]);
@@ -1279,7 +1279,7 @@ static void saveMelody() {
     ok = prefs.putBytes("mel", blob, len) == len;
     prefs.end();
   }
-  if (!ok) say("No se pudo guardar la melodia");
+  if (!ok) say("Could not save the melody");
 }
 
 static void loadMelody() {
@@ -1309,7 +1309,7 @@ static void loadMelody() {
 
 static void insertNote(uint8_t midi) {
   if (melCount >= MEL_MAX) {
-    say("Melodia llena: 128 notas");
+    say("Melody full: 128 notes");
     return;
   }
   memmove(&melody[melCursor + 1], &melody[melCursor], sizeof(MelNote) * (size_t)(melCount - melCursor));
@@ -1334,13 +1334,13 @@ static void togglePlay() {
     return;
   }
   if (melCount == 0) {
-    say(melodyMode ? "Primero escribe unas notas" : "Sin melodia: ENTER para crearla");
+    say(melodyMode ? "Write some notes first" : "No melody yet: ENTER to write one");
     return;
   }
   if (melDirty) saveMelody();
   memcpy(playBuf, melody, sizeof(MelNote) * (size_t)melCount);
   playCount = melCount;
-  // En el editor suena desde el cursor; si esta al final, desde el principio
+  // In the editor it plays from the cursor; if that is at the end, from the start
   int from = (melodyMode && melCursor < melCount) ? melCursor : 0;
   seqPos = from;
   seqActive = true;
@@ -1355,19 +1355,19 @@ static void changeTempo(int step) {
 
 static bool editBlocked() {
   if (!seqActive) return false;
-  say("Espacio: parar para editar");
+  say("Space: stop it to edit");
   return true;
 }
 
-// ---------------------------------------------------------------- Sonidos propios
+// ---------------------------------------------------------------- Your own sounds
 static void drawFrame();
 
 enum ParamKind : uint8_t { K_SEC, K_HZ, K_RATE, K_PCT, K_SEMI, K_OCT, K_NUM, K_YES };
 
 struct ParamDef {
-  const char* label;          // nullptr = este tipo no lo usa
+  const char* label;          // nullptr = this type does not use it
   float SoundDef::*field;
-  float lo, hi;               // lo puede ser mayor que hi: la barra va al reves
+  float lo, hi;               // lo can be larger than hi: the bar runs backwards
   int steps;
   bool logScale;
   ParamKind kind;
@@ -1380,40 +1380,40 @@ struct EngineInfo {
 };
 
 static const EngineInfo ENGINES[ENG_COUNT] = {
-  {"Acido",   {{nullptr,        &SoundDef::p1, 0.0f, 1.0f,  1,  false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.0f, 0.0f},
-  {"Sierras", {{"Desafinado",   &SoundDef::p1, 0.0f, 0.03f, 30, false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.006f, 0.0f},
-  {"Robot",   {{"Formante",     &SoundDef::p1, 1.0f, 8.0f,  28, false, K_NUM}, {"Golpe de voz",  &SoundDef::p2, 0.0f, 4.0f, 16, false, K_NUM}}, 3.0f, 1.0f},
-  {"Bajo",    {{"Ancho pulso",  &SoundDef::p1, 0.1f, 0.9f,  16, false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.5f, 0.0f},
-  {"FM",      {{"Proporcion FM",&SoundDef::p1, 0.5f, 12.0f, 23, false, K_NUM}, {"Fuerza FM",     &SoundDef::p2, 0.0f, 8.0f, 40, false, K_NUM}}, 2.0f, 1.6f},
-  {"Chip",    {{"Ancho pulso",  &SoundDef::p1, 0.1f, 0.7f,  12, false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.25f, 0.0f},
-  {"Metal",   {{"Armonico",     &SoundDef::p1, 1.0f, 12.0f, 11, false, K_NUM}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 3.0f, 0.0f},
-  {"Pulso",   {{"Desafinado",   &SoundDef::p1, 0.0f, 0.02f, 40, false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.0035f, 0.0f},
-  {"Organo",  {{"Tubos agudos", &SoundDef::p1, 0.0f, 1.0f,  20, false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.6f, 0.0f},
-  {"Viento",  {{"Soplo",        &SoundDef::p1, 0.0f, 1.0f,  20, false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.5f, 0.0f},
-  {"WAV",     {{"Bucle",        &SoundDef::p1, 0.0f, 1.0f,  1,  false, K_YES}, {"Inicio",        &SoundDef::p2, 0.0f, 0.9f, 18, false, K_PCT}}, 0.0f, 0.0f},
+  {"Acid",   {{nullptr,        &SoundDef::p1, 0.0f, 1.0f,  1,  false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.0f, 0.0f},
+  {"Saws", {{"Detune",   &SoundDef::p1, 0.0f, 0.03f, 30, false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.006f, 0.0f},
+  {"Robot",   {{"Formant",     &SoundDef::p1, 1.0f, 8.0f,  28, false, K_NUM}, {"Voice punch",  &SoundDef::p2, 0.0f, 4.0f, 16, false, K_NUM}}, 3.0f, 1.0f},
+  {"Bass",    {{"Pulse width",  &SoundDef::p1, 0.1f, 0.9f,  16, false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.5f, 0.0f},
+  {"FM",      {{"FM ratio",&SoundDef::p1, 0.5f, 12.0f, 23, false, K_NUM}, {"FM amount",     &SoundDef::p2, 0.0f, 8.0f, 40, false, K_NUM}}, 2.0f, 1.6f},
+  {"Chip",    {{"Pulse width",  &SoundDef::p1, 0.1f, 0.7f,  12, false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.25f, 0.0f},
+  {"Metal",   {{"Harmonic",     &SoundDef::p1, 1.0f, 12.0f, 11, false, K_NUM}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 3.0f, 0.0f},
+  {"Pulse",   {{"Detune",   &SoundDef::p1, 0.0f, 0.02f, 40, false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.0035f, 0.0f},
+  {"Organ",  {{"High pipes", &SoundDef::p1, 0.0f, 1.0f,  20, false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.6f, 0.0f},
+  {"Wind",  {{"Breath",        &SoundDef::p1, 0.0f, 1.0f,  20, false, K_PCT}, {nullptr,         &SoundDef::p2, 0.0f, 8.0f, 1,  false, K_NUM}}, 0.5f, 0.0f},
+  {"WAV",     {{"Loop",        &SoundDef::p1, 0.0f, 1.0f,  1,  false, K_YES}, {"Start",        &SoundDef::p2, 0.0f, 0.9f, 18, false, K_PCT}}, 0.0f, 0.0f},
 };
 
-// El orden se guarda en la memoria: no cambiarlo sin subir SOUND_VERSION
+// This order is stored in memory: do not change it without raising SOUND_VERSION
 static const int PARAM_COUNT = 18;
 static const ParamDef PARAMS[PARAM_COUNT] = {
-  {"Afinacion",      &SoundDef::shift,  0.25f,  4.0f,     48, true,  K_SEMI},
-  {"Ataque",         &SoundDef::atk,    0.002f, 3.0f,     40, true,  K_SEC},
-  {"Caida",          &SoundDef::dec,    0.03f,  5.0f,     40, true,  K_SEC},
-  {"Sosten",         &SoundDef::sus,    0.0f,   1.0f,     20, false, K_PCT},
-  {"Final",          &SoundDef::rel,    0.02f,  4.0f,     40, true,  K_SEC},
-  {"Filtro",         &SoundDef::cutoff, 100.0f, 12000.0f, 40, true,  K_HZ},
-  {"Barrido filtro", &SoundDef::envOct, 0.0f,   5.0f,     25, false, K_OCT},
-  {"Caida barrido",  &SoundDef::fdec,   0.02f,  4.0f,     40, true,  K_SEC},
-  {"Resonancia",     &SoundDef::damp,   1.6f,   0.1f,     30, false, K_PCT},
+  {"Tuning",      &SoundDef::shift,  0.25f,  4.0f,     48, true,  K_SEMI},
+  {"Attack",         &SoundDef::atk,    0.002f, 3.0f,     40, true,  K_SEC},
+  {"Decay",          &SoundDef::dec,    0.03f,  5.0f,     40, true,  K_SEC},
+  {"Sustain",         &SoundDef::sus,    0.0f,   1.0f,     20, false, K_PCT},
+  {"Release",          &SoundDef::rel,    0.02f,  4.0f,     40, true,  K_SEC},
+  {"Filter",         &SoundDef::cutoff, 100.0f, 12000.0f, 40, true,  K_HZ},
+  {"Filter sweep", &SoundDef::envOct, 0.0f,   5.0f,     25, false, K_OCT},
+  {"Sweep decay",  &SoundDef::fdec,   0.02f,  4.0f,     40, true,  K_SEC},
+  {"Resonance",     &SoundDef::damp,   1.6f,   0.1f,     30, false, K_PCT},
   {"Vibrato",        &SoundDef::vib,    0.0f,   0.06f,    30, false, K_PCT},
-  {"Salto de tono",  &SoundDef::penv,   -3.0f,  3.0f,     24, false, K_OCT},
-  {"LFO velocidad",  &SoundDef::lfoHz,  0.1f,   12.0f,    40, true,  K_RATE},
-  {"LFO fuerza",     &SoundDef::lfoAmt, 0.0f,   3.0f,     30, false, K_PCT},
-  {"Eco",            &SoundDef::echo,   0.0f,   0.6f,     20, false, K_PCT},
-  {"Coro",           &SoundDef::chorus, 0.0f,   1.0f,     20, false, K_PCT},
-  {"Sala",           &SoundDef::room,   0.0f,   0.8f,     20, false, K_PCT},
-  {"Saturacion",     &SoundDef::drive,  0.0f,   4.0f,     20, false, K_PCT},
-  {"Volumen",        &SoundDef::gain,   0.1f,   1.4f,     26, false, K_PCT},
+  {"Pitch jump",  &SoundDef::penv,   -3.0f,  3.0f,     24, false, K_OCT},
+  {"LFO speed",  &SoundDef::lfoHz,  0.1f,   12.0f,    40, true,  K_RATE},
+  {"LFO amount",     &SoundDef::lfoAmt, 0.0f,   3.0f,     30, false, K_PCT},
+  {"Echo",            &SoundDef::echo,   0.0f,   0.6f,     20, false, K_PCT},
+  {"Chorus",           &SoundDef::chorus, 0.0f,   1.0f,     20, false, K_PCT},
+  {"Room",           &SoundDef::room,   0.0f,   0.8f,     20, false, K_PCT},
+  {"Drive",     &SoundDef::drive,  0.0f,   4.0f,     20, false, K_PCT},
+  {"Volume",        &SoundDef::gain,   0.1f,   1.4f,     26, false, K_PCT},
 };
 
 static const int COLOR_COUNT = 10;
@@ -1422,7 +1422,7 @@ static const uint8_t PALETTE[COLOR_COUNT][3] = {
   {255, 84, 84}, {255, 92, 176}, {170, 130, 255}, {90, 150, 255}, {170, 180, 200},
 };
 
-// Filas del editor: tipo, dos propias del tipo, las comunes y el color
+// Editor rows: type, two of that type, the common ones and the colour
 static const int ROW_TYPE = 0;
 static const int ROW_P1 = 1;
 static const int ROW_P2 = 2;
@@ -1434,7 +1434,7 @@ static bool editMode = false;
 static bool fileMode = false;
 static int editRow = 0;
 static int editTop = 0;
-static uint8_t userDirty = 0;        // un bit por sonido sin guardar
+static uint8_t userDirty = 0;        // one bit per unsaved sound
 static uint32_t userDirtyMs = 0;
 static uint32_t wipeAskMs = 0;
 
@@ -1488,7 +1488,7 @@ static void clampParam(SoundDef& d, const ParamDef& p) {
   d.*(p.field) = v;
 }
 
-// Deja solo ASCII visible, que es lo que saben dibujar las fuentes
+// Keeps only visible ASCII, which is what the fonts can draw
 static void cleanText(char* dst, size_t cap, const char* src) {
   size_t n = 0;
   for (; *src && n + 1 < cap; src++) {
@@ -1509,7 +1509,7 @@ static void setUserName(int slot, const char* text) {
   userTag[slot][n] = 0;
 }
 
-// Copia un sonido a un hueco sin perder los punteros a sus nombres
+// Copies a sound to a slot without losing the pointers to its names
 static void copyToSlot(int slot, const SoundDef& src) {
   SoundDef d = src;
   d.name = userName[slot];
@@ -1524,13 +1524,13 @@ static void resetSlot(int slot) {
   userDefs[slot].b = 200;
   userUsed[slot] = false;
   userFile[slot][0] = 0;
-  snprintf(userName[slot], sizeof(userName[slot]), "Libre %d", slot + 1);
+  snprintf(userName[slot], sizeof(userName[slot]), "Free %d", slot + 1);
   strlcpy(userTag[slot], "---", sizeof(userTag[slot]));
 }
 
 static void nameNewSlot(int slot) {
   userUsed[slot] = true;
-  snprintf(userName[slot], sizeof(userName[slot]), "Mio %d", slot + 1);
+  snprintf(userName[slot], sizeof(userName[slot]), "Mine %d", slot + 1);
   snprintf(userTag[slot], sizeof(userTag[slot]), "M%d", (slot + 1) % 10);
 }
 
@@ -1570,7 +1570,7 @@ static void saveUserSounds() {
     }
     prefs.end();
   }
-  if (!ok) say("No se pudo guardar el sonido");
+  if (!ok) say("Could not save the sound");
 }
 
 static void loadUserSounds() {
@@ -1606,7 +1606,7 @@ static void loadUserSounds() {
   prefs.end();
 }
 
-// ---- Tarjeta microSD
+// ---- microSD card
 static const int FILE_MAX = 32;
 static char wavFiles[FILE_MAX][64];
 static int wavCount = 0;
@@ -1614,11 +1614,11 @@ static int fileRow = 0;
 static int fileTop = 0;
 static bool cardOk = false;
 static char loadedPath[64] = "";
-static bool pendingLoad = false;     // hay que traer el WAV del sonido elegido
+static bool pendingLoad = false;     // the WAV of the chosen sound has to be loaded
 
 static bool openCard() {
   if (cardOk) return true;
-  pinMode(5, OUTPUT);                // el Cap LoRa comparte el bus: que calle
+  pinMode(5, OUTPUT);                // the LoRa Cap shares the bus: keep it quiet
   digitalWrite(5, HIGH);
   SPI.begin(40, 39, 14, 12);
   cardOk = SD.begin(12, SPI, 20000000);
@@ -1659,14 +1659,15 @@ static void scanFolder(const char* folder) {
 }
 
 static void scanCard() {
-  say("Leyendo la tarjeta...");
+  say("Reading the card...");
   drawFrame();
   wavCount = 0;
   fileRow = 0;
   fileTop = 0;
-  closeCard();                       // por si se cambio la tarjeta
+  closeCard();                       // in case the card was swapped
   if (openCard()) {
-    if (SD.exists("/sonidos")) scanFolder("/sonidos");
+    if (SD.exists("/sounds")) scanFolder("/sounds");
+    if (SD.exists("/sonidos")) scanFolder("/sonidos");   // its name in v0.1.0
     scanFolder("/");
   }
   sayText = nullptr;
@@ -1696,12 +1697,12 @@ static uint32_t le16(const uint8_t* p) {
   return (uint32_t)p[0] | ((uint32_t)p[1] << 8);
 }
 
-// Lee los datos de un WAV abierto. Devuelve un mensaje de error o nullptr.
+// Reads the data of an open WAV. Returns an error message or nullptr.
 static const char* decodeWav(fs::File& f) {
   uint8_t head[16];
   uint32_t total = (uint32_t)f.size();
   if (f.read(head, 12) != 12 || memcmp(head, "RIFF", 4) != 0 || memcmp(head + 8, "WAVE", 4) != 0) {
-    return "Ese archivo no es un WAV";
+    return "That file is not a WAV";
   }
   uint32_t pos = 12;
   uint32_t dataPos = 0;
@@ -1725,23 +1726,23 @@ static const char* decodeWav(fs::File& f) {
     }
     pos += 8 + size + (size & 1);
   }
-  if (dataPos == 0 || dataPos >= total) return "WAV sin sonido";
+  if (dataPos == 0 || dataPos >= total) return "The WAV has no sound";
   if (dataLen > total - dataPos) dataLen = total - dataPos;
   bool good = (tag == 1 || tag == 0xFFFE) && channels >= 1 && channels <= 2 &&
               (bits == 8 || bits == 16 || bits == 24) && rate >= 4000 && rate <= 96000;
-  if (!good) return "Usa WAV PCM de 8, 16 o 24 bits";
+  if (!good) return "Use PCM WAV: 8, 16 or 24 bit";
 
   int width = (int)bits / 8;
   int frame = width * (int)channels;
   uint32_t frames = dataLen / (uint32_t)frame;
-  // Baja la frecuencia para ahorrar memoria, y algo mas si asi cabe entero
+  // Lowers the sample rate to save memory, and a bit more if that makes it fit whole
   uint32_t decim = 1;
   while (rate / decim > 24000) decim++;
   uint32_t fit = (frames + (uint32_t)sampleCap - 1) / (uint32_t)sampleCap;
   if (fit > decim && rate / fit >= 11000) decim = fit;
 
-  static uint8_t chunk[1152];        // multiplo de todos los tamanos de cuadro
-  if (!f.seek(dataPos)) return "No se pudo leer el WAV";
+  static uint8_t chunk[1152];        // multiple of every frame size
+  if (!f.seek(dataPos)) return "Could not read the WAV";
   int out = 0;
   int32_t acc = 0;
   uint32_t accCount = 0;
@@ -1771,8 +1772,8 @@ static const char* decodeWav(fs::File& f) {
       }
     }
   }
-  if (out < 64) return "WAV demasiado corto";
-  // Volumen parejo, y un final suave si hubo que recortarlo
+  if (out < 64) return "The WAV is too short";
+  // Even volume, and a soft ending if it had to be cut
   float scale = 30000.0f / (float)peak;
   if (scale > 12.0f) scale = 12.0f;
   int fade = (left > 0 && out > 1000) ? 400 : 0;
@@ -1789,16 +1790,16 @@ static const char* decodeWav(fs::File& f) {
 static const char* readWav(const char* path) {
   sampleReady = false;
   loadedPath[0] = 0;
-  delay(25);                         // el audio termina el bloque que usaba el anterior
-  if (!openCard()) return "Falta la tarjeta microSD";
+  delay(25);                         // the audio finishes the block that used the previous one
+  if (!openCard()) return "No microSD card";
   fs::File f = SD.open(path);
   if (!f) {
     closeCard();
-    if (!openCard()) return "Falta la tarjeta microSD";
+    if (!openCard()) return "No microSD card";
     f = SD.open(path);
-    if (!f) return "No encuentro el WAV en la tarjeta";
+    if (!f) return "The WAV is not on the card";
   }
-  const char* error = ensureSampleBuf() ? decodeWav(f) : "Sin memoria para el WAV";
+  const char* error = ensureSampleBuf() ? decodeWav(f) : "No memory for the WAV";
   f.close();
   if (error) return error;
   strlcpy(loadedPath, path, sizeof(loadedPath));
@@ -1806,7 +1807,7 @@ static const char* readWav(const char* path) {
   return nullptr;
 }
 
-// Si el sonido elegido usa un WAV que no esta en memoria, lo pide
+// If the chosen sound uses a WAV that is not in memory, asks for it
 static void prepareSample() {
   pendingLoad = false;
   if (uiSound < FACTORY_COUNT) return;
@@ -1815,7 +1816,7 @@ static void prepareSample() {
   if (userFile[slot][0] == 0) {
     sampleReady = false;
     loadedPath[0] = 0;
-    say("R y ENTER: elige un WAV");
+    say("R then ENTER: pick a WAV");
     return;
   }
   if (strcmp(userFile[slot], loadedPath) == 0) return;
@@ -1827,7 +1828,7 @@ static void prepareSample() {
 static void runPendingLoad() {
   pendingLoad = false;
   if (uiSound < FACTORY_COUNT) return;
-  say("Cargando WAV...");
+  say("Loading WAV...");
   drawFrame();
   const char* error = readWav(userFile[uiSound - FACTORY_COUNT]);
   if (error) say(error);
@@ -1836,26 +1837,26 @@ static void runPendingLoad() {
 
 static void selectSound(int s) {
   uiSound = (s + SOUND_COUNT) % SOUND_COUNT;
-  if (uiSound >= FACTORY_COUNT && !userUsed[uiSound - FACTORY_COUNT]) say("Hueco libre: R crea tu sonido");
+  if (uiSound >= FACTORY_COUNT && !userUsed[uiSound - FACTORY_COUNT]) say("Free slot: R makes your sound");
   prepareSample();
   sendEvent(EV_SOUND, uiSound, 0.0f);
 }
 
 static void nextBank() {
   static const char* const texts[BANK_COUNT] = {
-    "Banco 1: clasicos", "Banco 2: instrumentos", "Banco 3: bajos y ambientes", "Banco 4: tus sonidos"};
+    "Bank 1: classics", "Bank 2: instruments", "Bank 3: basses and textures", "Bank 4: your sounds"};
   selectSound(uiSound + BANK_SIZE);
   say(texts[uiSound / BANK_SIZE]);
 }
 
-// R: edita un sonido propio, o copia el de fabrica a un hueco y edita la copia
+// R: edits one of your sounds, or copies a factory one to a slot and edits the copy
 static void toggleEditor() {
   if (editMode) {
     editMode = false;
     fileMode = false;
     if (userDirty) {
       saveUserSounds();
-      if (!userDirty && sayText == nullptr) say("Guardado en el banco 4");
+      if (!userDirty && sayText == nullptr) say("Saved in bank 4");
     }
     return;
   }
@@ -1865,7 +1866,7 @@ static void toggleEditor() {
       if (!userUsed[i]) slot = i;
     }
     if (slot < 0) {
-      say("Banco 4 lleno: borra un sonido");
+      say("Bank 4 is full: delete a sound");
       return;
     }
     copyToSlot(slot, FACTORY[uiSound]);
@@ -1873,7 +1874,7 @@ static void toggleEditor() {
     nameNewSlot(slot);
     touchUser(slot);
     selectSound(FACTORY_COUNT + slot);
-    say("Copia lista: cambiala a tu gusto");
+    say("Copy ready: make it yours");
   } else {
     int slot = uiSound - FACTORY_COUNT;
     if (!userUsed[slot]) {
@@ -1904,7 +1905,7 @@ static void changeParam(int step) {
     if (e == ENG_SAMPLE && userFile[slot][0] == 0) {
       sampleReady = false;
       loadedPath[0] = 0;
-      say("ENTER: elige un WAV");
+      say("ENTER: pick a WAV");
     } else {
       prepareSample();
     }
@@ -1939,19 +1940,19 @@ static void loadChosenFile() {
     scanCard();
     return;
   }
-  say("Cargando WAV...");
+  say("Loading WAV...");
   drawFrame();
   const char* path = wavFiles[fileRow];
   const char* error = readWav(path);
   if (error) {
-    // El intento fallido vacio la memoria: vuelve el WAV que ya tenia el sonido
+    // The failed attempt emptied the memory: bring back the WAV the sound already had
     if (userDefs[slot].engine == ENG_SAMPLE && userFile[slot][0]) readWav(userFile[slot]);
     say(error);
     return;
   }
   SoundDef& d = userDefs[slot];
   if (d.engine != ENG_SAMPLE) {
-    // Ajustes neutros: el WAV suena tal cual y desde ahi se retoca
+    // Neutral settings: the WAV sounds as it is and can be shaped from there
     d.shift = 1.0f;
     d.atk = 0.002f;
     d.dec = 1.0f;
@@ -1985,7 +1986,7 @@ static void loadChosenFile() {
   sendEvent(EV_REFRESH, 0, 0.0f);
   fileMode = false;
   editRow = 0;
-  say("WAV cargado: toca el teclado");
+  say("WAV loaded: play the keys");
 }
 
 static void askWipe() {
@@ -1999,10 +2000,10 @@ static void askWipe() {
     sendEvent(EV_REFRESH, 0, 0.0f);
     editMode = false;
     saveUserSounds();
-    say("Sonido borrado");
+    say("Sound deleted");
   } else {
     wipeAskMs = now;
-    say("Pulsa C otra vez: borrar sonido");
+    say("Press C again: delete sound");
   }
 }
 
@@ -2027,7 +2028,7 @@ static void doExtra(int id) {
       case EX_TILT:
       case EX_GLIDE:
       case EX_HARM:
-        break;      // iguales en todas las pantallas
+        break;      // the same on every screen
       default:
         return;
     }
@@ -2068,21 +2069,21 @@ static void doExtra(int id) {
   } else if (id == EX_CLEAR) {
     uint32_t now = millis();
     if (melCount == 0) {
-      say("La melodia ya esta vacia");
+      say("The melody is already empty");
     } else if (clearAskMs != 0 && now - clearAskMs < 2500) {
       melCount = 0;
       melCursor = 0;
       clearAskMs = 0;
       touchMelody();
-      say("Melodia borrada");
+      say("Melody deleted");
     } else {
       clearAskMs = now;
-      say("Pulsa C otra vez: borrar todo");
+      say("Press C again: delete it all");
     }
   }
 }
 
-// Lleva cualquier nota a las 16 teclas disponibles
+// Folds any note into the 16 keys available
 static int foldKey(int midi) {
   int i = midi - 12 * (uiOctave + 1);
   while (i < 0) i += 12;
@@ -2101,7 +2102,7 @@ static bool anyKeyLit() {
   return false;
 }
 
-// Ultima tecla pulsada que sigue abajo, sin contar una; -1 si no hay
+// Last pressed key still held, leaving one out; -1 if none
 static int newestHeldNote(int except) {
   int best = -1;
   for (int i = 0; i < NOTE_KEYS; i++) {
@@ -2111,7 +2112,7 @@ static int newestHeldNote(int except) {
   return best;
 }
 
-// La melodia mueve el piano y las figuras igual que los dedos
+// The melody moves the piano and the figures just like fingers do
 static void syncPlayback() {
   int midi = seqMidi;
   litKey = (midi > 0) ? foldKey(midi) : -1;
@@ -2131,7 +2132,7 @@ static void applyVolume() {
 
 static void doControl(int id) {
   if (editMode && id <= CT_BR_DOWN) {
-    // En el editor de sonido las flechas eligen y cambian los ajustes
+    // In the sound editor the arrows pick and change the settings
     if (id < 8) return;
     int step = (id == CT_BR_DOWN || id == CT_NEXT) ? 1 : -1;
     bool vertical = id == CT_BR_UP || id == CT_BR_DOWN;
@@ -2151,7 +2152,7 @@ static void doControl(int id) {
     return;
   }
   if (melodyMode && id <= CT_BR_DOWN) {
-    // En el editor las flechas mueven el cursor y eligen la figura
+    // In the melody editor the arrows move the cursor and pick the note length
     if (id == CT_BR_UP || id == CT_BR_DOWN) {
       melDur = constrain(melDur + (id == CT_BR_UP ? 1 : -1), 0, DUR_COUNT - 1);
     } else if (!editBlocked()) {
@@ -2176,7 +2177,7 @@ static void doControl(int id) {
   }
 }
 
-// Devuelve true al pulsar y, si repite, cada 90 ms mientras siga pulsada
+// Returns true on press and, if it repeats, every 90 ms while held
 static bool keyFires(bool now, bool& down, uint32_t& nextAt, bool repeats) {
   uint32_t t = millis();
   bool fire = false;
@@ -2199,7 +2200,7 @@ static void scanKeys() {
   bool tabKey = any && kb.keysState().tab;
 
   for (int i = 0; i < CT_COUNT; i++) {
-    // La biblioteca usa '*' para Del y '+' para Tab: aqui no cuentan
+    // The library uses '*' for Del and '+' for Tab: they do not count here
     char alt = CTRL_ALT[i];
     bool altOk = !(alt == '*' && delKey) && !(alt == '+' && tabKey);
     bool now = any && (kb.isKeyPressed(CTRL_MAIN[i]) || (altOk && kb.isKeyPressed(alt)));
@@ -2232,18 +2233,18 @@ static void scanKeys() {
     bool now = any && (kb.isKeyPressed(c) || kb.isKeyPressed(up));
     if (now && !noteDown[i]) {
       int midi = 12 * (uiOctave + 1) + i;
-      heldMask = heldMask | (1UL << i);   // antes del aviso, para que la voz no nazca suelta
+      heldMask = heldMask | (1UL << i);   // before the event, so the voice is not born released
       sendEvent(EV_ON, i, midiFreq(midi));
       noteMidi[i] = midi;
       shownMidi = midi;
       lastNoteKey = i;
       noteSerial++;
       noteOrder[i] = noteSerial;
-      // Mientras suena la melodia se puede tocar encima sin escribir
+      // While the melody plays you can play on top without writing
       if (melodyMode && !editMode && !seqActive) insertNote((uint8_t)midi);
     } else if (!now && noteDown[i]) {
       heldMask = heldMask & ~(1UL << i);
-      // Si se suelta la nota grande, vuelve a verse la anterior que siga pulsada
+      // If the large note is released, the previous one still held shows again
       if (noteMidi[i] == shownMidi) {
         int j = newestHeldNote(i);
         if (j >= 0) shownMidi = noteMidi[j];
@@ -2254,16 +2255,16 @@ static void scanKeys() {
   }
 }
 
-// El chip del teclado guarda solo 10 pulsaciones y la biblioteca saca una por
-// vuelta. Con el dibujo de por medio se acumulaban, y al perderse un "soltar"
-// la nota quedaba pegada. Aqui se vacia la cola entera en cada pasada.
-static const int KEY_INT_PIN = 11;         // en bajo: quedan pulsaciones por leer
+// The keyboard chip stores only 10 events and the library takes one per loop.
+// With the drawing in between they piled up, and when a release got lost the
+// note hung. Here the whole queue is emptied on every pass.
+static const int KEY_INT_PIN = 11;         // low: events left to read
 static const uint8_t KEY_CHIP_ADDR = 0x34;
 static const uint32_t KEY_CHIP_FREQ = 400000;
 static uint32_t lastRearmMs = 0;
 
-// Si la biblioteca pierde la interrupcion, la linea se queda en bajo y ya no
-// vuelve a leer. Apagar y encender el aviso crea un flanco nuevo sin perder nada.
+// If the library misses the interrupt, the line stays low and it never reads
+// again. Turning the interrupt off and on makes a new edge without losing anything.
 static void rearmKeyboard() {
   uint32_t now = millis();
   if (now - lastRearmMs < 20) return;
@@ -2277,7 +2278,7 @@ static void rearmKeyboard() {
 
 static void pumpKeys() {
   scanKeys();
-  if (M5.getBoard() != m5::board_t::board_M5CardputerADV) return;   // solo la Adv lleva ese chip
+  if (M5.getBoard() != m5::board_t::board_M5CardputerADV) return;   // only the Adv has that chip
   for (int n = 0; n < 12; n++) {
     if (digitalRead(KEY_INT_PIN) == HIGH) return;
     M5Cardputer.Keyboard.updateKeyList();
@@ -2287,55 +2288,55 @@ static void pumpKeys() {
   if (digitalRead(KEY_INT_PIN) == LOW) rearmKeyboard();
 }
 
-// ---------------------------------------------------------------- Espirografo
-// Cada tecla tiene su propia figura cerrada. Al deslizar de una nota a otra, una
-// figura se transforma en la otra; sin glide, un acorde mezcla las de sus teclas.
-// El sonido mueve el tamano, el giro y las ondas del trazo.
+// ---------------------------------------------------------------- Spirograph
+// Each key has its own closed figure. Sliding from one note to another turns one
+// figure into the other; without glide, a chord blends the figures of its keys.
+// The sound moves the size, the spin and the ripples of the line.
 enum FigureKind : uint8_t { FG_WHEELS, FG_ROSE, FG_LISSA, FG_STAR, FG_HEART, FG_SPIRAL, FG_BUTTERFLY, FG_GEAR };
 enum FigureMove : uint8_t { MV_STILL, MV_SPIN, MV_SWAY };
 
 struct FigureDef {
   FigureKind kind;
   FigureMove move;
-  float a, b;    // engranajes, petalos, puntas o frecuencias
-  float h;       // tamano de la segunda rueda
-  float rx;      // semiancho en pixeles, para un semialto de 31
+  float a, b;    // gears, petals, points or frequencies
+  float h;       // size of the second wheel
+  float rx;      // half width in pixels, for a half height of 31
 };
 
 static const FigureDef FIGURES[NOTE_KEYS] = {
-  {FG_WHEELS,    MV_SPIN,  1.0f, -2.0f, 0.42f, 44.0f},  // A: triangulo con lazos
-  {FG_LISSA,     MV_STILL, 1.0f,  2.0f, 0.0f,  80.0f},  // W: infinito
-  {FG_STAR,      MV_SPIN,  5.0f,  2.0f, 0.0f,  40.0f},  // S: estrella de 5 puntas
-  {FG_LISSA,     MV_STILL, 3.0f,  2.0f, 0.0f,  76.0f},  // E: nudo
-  {FG_HEART,     MV_SWAY,  0.0f,  0.0f, 0.0f,  40.0f},  // D: corazon
-  {FG_ROSE,      MV_SPIN,  3.0f,  0.0f, 0.0f,  44.0f},  // F: trebol
-  {FG_GEAR,      MV_SPIN, 10.0f,  0.0f, 0.0f,  40.0f},  // T: engranaje
-  {FG_SPIRAL,    MV_SPIN,  3.0f,  0.0f, 0.0f,  46.0f},  // G: espiral doble
-  {FG_LISSA,     MV_STILL, 5.0f,  4.0f, 0.0f,  84.0f},  // Y: red
-  {FG_BUTTERFLY, MV_SWAY,  0.0f,  0.0f, 0.0f,  66.0f},  // H: mariposa
-  {FG_WHEELS,    MV_SPIN,  3.0f, -4.0f, 0.45f, 48.0f},  // U: corona de 7 lazos
-  {FG_ROSE,      MV_SPIN,  4.0f,  0.0f, 0.0f,  46.0f},  // J: flor de 8 petalos
-  {FG_STAR,      MV_SPIN,  8.0f,  3.0f, 0.0f,  44.0f},  // K: estrella de 8 puntas
-  {FG_WHEELS,    MV_SPIN,  1.0f,  7.0f, 0.38f, 48.0f},  // O: anillo de 6 bucles
-  {FG_WHEELS,    MV_SPIN,  5.0f, -7.0f, 0.47f, 52.0f},  // L: roseton de 12 puntas
-  {FG_WHEELS,    MV_SPIN,  2.0f, -7.0f, 0.35f, 50.0f},  // P: sol de 9 rayos
+  {FG_WHEELS,    MV_SPIN,  1.0f, -2.0f, 0.42f, 44.0f},  // A: triangle with loops
+  {FG_LISSA,     MV_STILL, 1.0f,  2.0f, 0.0f,  80.0f},  // W: infinity
+  {FG_STAR,      MV_SPIN,  5.0f,  2.0f, 0.0f,  40.0f},  // S: 5-point star
+  {FG_LISSA,     MV_STILL, 3.0f,  2.0f, 0.0f,  76.0f},  // E: knot
+  {FG_HEART,     MV_SWAY,  0.0f,  0.0f, 0.0f,  40.0f},  // D: heart
+  {FG_ROSE,      MV_SPIN,  3.0f,  0.0f, 0.0f,  44.0f},  // F: clover
+  {FG_GEAR,      MV_SPIN, 10.0f,  0.0f, 0.0f,  40.0f},  // T: gear
+  {FG_SPIRAL,    MV_SPIN,  3.0f,  0.0f, 0.0f,  46.0f},  // G: double spiral
+  {FG_LISSA,     MV_STILL, 5.0f,  4.0f, 0.0f,  84.0f},  // Y: net
+  {FG_BUTTERFLY, MV_SWAY,  0.0f,  0.0f, 0.0f,  66.0f},  // H: butterfly
+  {FG_WHEELS,    MV_SPIN,  3.0f, -4.0f, 0.45f, 48.0f},  // U: crown of 7 loops
+  {FG_ROSE,      MV_SPIN,  4.0f,  0.0f, 0.0f,  46.0f},  // J: flower of 8 petals
+  {FG_STAR,      MV_SPIN,  8.0f,  3.0f, 0.0f,  44.0f},  // K: 8-point star
+  {FG_WHEELS,    MV_SPIN,  1.0f,  7.0f, 0.38f, 48.0f},  // O: ring of 6 loops
+  {FG_WHEELS,    MV_SPIN,  5.0f, -7.0f, 0.47f, 52.0f},  // L: rosette of 12 points
+  {FG_WHEELS,    MV_SPIN,  2.0f, -7.0f, 0.35f, 50.0f},  // P: sun of 9 rays
 };
 
-static const int TRAIL_LEN = 900;    // puntos de una figura completa
+static const int TRAIL_LEN = 900;    // points in a complete figure
 static const float SPIRO_CX = 120.0f;
 static const float SPIRO_CY = 60.0f;
 static const float SPIRO_RY = 37.0f;
 static const float SPIRO_GROW = SPIRO_RY / 31.0f;
-static const float SPIRO_MAX_X = 82.0f;   // deja libres las columnas de los lados
+static const float SPIRO_MAX_X = 82.0f;   // leaves the side columns free
 static int16_t trailX[TRAIL_LEN];
 static int16_t trailY[TRAIL_LEN];
-static int trailHead = 0;    // siguiente posicion del trazo
-static int trailCount = 0;   // puntos visibles
+static int trailHead = 0;    // next position of the line
+static int trailCount = 0;   // visible points
 
-static float figWeight[NOTE_KEYS];   // cuanto pesa cada figura en el dibujo
+static float figWeight[NOTE_KEYS];   // how much each figure weighs in the drawing
 static int mainFigure = 0;
 static uint32_t seenSerial = 0;
-static float spiroKick = 0.0f;       // impulso de cada nota nueva
+static float spiroKick = 0.0f;       // kick from each new note
 static float spiroSize = 0.5f;
 static float spiroMid = 0.0f;
 static float spiroHigh = 0.0f;
@@ -2356,7 +2357,7 @@ static inline float cosineAt(float p) {
   return sineAt(p + 0.25f);
 }
 
-// Punto t (0-1) de una figura, dentro del circulo unidad salvo en las de Lissajous
+// Point t (0-1) of a figure, inside the unit circle except for the Lissajous ones
 static void figurePoint(const FigureDef& f, float t, float sway, float flap, float& x, float& y) {
   switch (f.kind) {
     case FG_WHEELS: {
@@ -2393,7 +2394,7 @@ static void figurePoint(const FigureDef& f, float t, float sway, float flap, flo
       break;
     }
     case FG_SPIRAL: {
-      // Entra por un brazo, sale por el otro y cierra con medio circulo
+      // Goes in along one arm, out along the other, and closes with half a circle
       float r = 1.0f;
       float ang;
       if (t < 0.4f) {
@@ -2428,14 +2429,14 @@ static void figurePoint(const FigureDef& f, float t, float sway, float flap, flo
   }
 }
 
-// Con glide solo suena una tecla a la vez, asi que las otras no se mezclan
+// With glide only one key sounds at a time, so the others do not blend
 static bool blendsIn(int i) {
   if (i == mainFigure) return false;
   return i == litKey || (uiGlide == 0 && noteDown[i]);
 }
 
 static void updateFigureWeights() {
-  // Manda la ultima tecla tocada; si se suelta, la anterior que siga pulsada
+  // The last key played leads; if released, the previous one still held
   if (noteSerial != seenSerial) {
     seenSerial = noteSerial;
     mainFigure = lastNoteKey;
@@ -2527,7 +2528,7 @@ static void updateSpiro() {
   spiroKick *= 0.86f;
 
   if (energy < 0.04f) {
-    // Silencio: el dibujo se borra desde el trazo mas antiguo
+    // Silence: the drawing is erased from the oldest part of the line
     trailCount -= 30;
     if (trailCount < 0) trailCount = 0;
   } else {
@@ -2537,7 +2538,7 @@ static void updateSpiro() {
     spiroMid += (mid - spiroMid) * 0.25f;
     spiroHigh += (high - spiroHigh) * 0.25f;
 
-    // El trazo corre mas mientras la figura aun no esta completa
+    // The line runs faster while the figure is not complete
     int points = 18 + (int)(energy * 14.0f);
     if (trailCount < TRAIL_LEN) points *= 2;
     trailHead = (trailHead + points) % TRAIL_LEN;
@@ -2547,14 +2548,14 @@ static void updateSpiro() {
   if (trailCount > 0) buildFigure();
 }
 
-// ---------------------------------------------------------------- Pantalla
+// ---------------------------------------------------------------- Screen
 static M5Canvas canvas(&M5.Display);
 
 static uint16_t rgb(int r, int g, int b) {
   return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
 }
 
-// k: 0 = fondo, 1 = acento, hasta 1.5 = hacia blanco
+// k: 0 = background, 1 = accent, up to 1.5 = towards white
 static uint16_t accentTone(float k) {
   const SoundDef& d = soundAt(uiSound);
   float r, g, b;
@@ -2584,7 +2585,7 @@ static void drawHeader(uint16_t bg, uint16_t white, uint16_t grey) {
   canvas.setFont(&fonts::FreeSansBold9pt7b);
   canvas.setTextDatum(middle_left);
   canvas.setTextColor(white);
-  // El nombre de un WAV puede ser ancho: se recorta hasta que cabe
+  // A WAV name can be wide: it is cut until it fits
   strlcpy(txt, soundAt(uiSound).name, sizeof(txt));
   size_t len = strlen(txt);
   while (len > 1 && canvas.textWidth(txt) > 130) txt[--len] = 0;
@@ -2604,7 +2605,7 @@ static void drawHeader(uint16_t bg, uint16_t white, uint16_t grey) {
       total = buildRows(soundAt(uiSound).engine, rows);
       pos = editRow + 1;
     }
-    canvas.drawString(fileMode ? "WAV" : "AJUSTE", 162, 2);
+    canvas.drawString(fileMode ? "WAV" : "PARAM", 162, 2);
     canvas.setTextColor(white);
     snprintf(txt, sizeof(txt), "%d/%d", pos, total);
     canvas.drawString(txt, 162, 11);
@@ -2617,7 +2618,7 @@ static void drawHeader(uint16_t bg, uint16_t white, uint16_t grey) {
     if (seqActive) canvas.fillTriangle(186, 11, 186, 17, 191, 14, acc);
     canvas.setTextColor(grey);
   } else {
-    canvas.drawString("BRILLO", 162, 2);
+    canvas.drawString("BRIGHT", 162, 2);
     canvas.fillRect(162, 13, 35, 4, accentTone(0.2f));
     int w = uiBright * 35 / 10;
     if (w > 0) canvas.fillRect(162, 13, w, 4, acc);
@@ -2655,16 +2656,16 @@ static void drawSpiro(uint16_t white, uint16_t grey) {
     canvas.setTextDatum(middle_center);
     canvas.setFont(&fonts::Font2);
     canvas.setTextColor(white);
-    canvas.drawString(uiGlide > 0 ? "Enlaza teclas para deslizar" : "Toca notas o acordes", 120, 42);
+    canvas.drawString(uiGlide > 0 ? "Overlap keys to glide" : "Play notes or chords", 120, 42);
     canvas.setTextColor(accentTone(1.0f));
     canvas.drawString("A S D F G H J K L", 120, 62);
     canvas.setFont(&fonts::Font0);
     canvas.setTextColor(grey);
-    canvas.drawString("Sostenidos: W E T Y U O P", 120, 80);
+    canvas.drawString("Sharps: W E T Y U O P", 120, 80);
   }
 }
 
-// Columna izquierda: la ultima nota en grande y debajo el resto del acorde
+// Left column: the last note large and the rest of the chord below
 static void drawNotePanel(uint16_t white, uint16_t grey) {
   bool lit = anyKeyLit();
   if (!lit && (lastNoteMs == 0 || millis() - lastNoteMs > 1500)) return;
@@ -2672,7 +2673,7 @@ static void drawNotePanel(uint16_t white, uint16_t grey) {
   const char* name = NOTE_NAMES[shownMidi % 12];
   bool sharp = strchr(name, '#') != nullptr;
   snprintf(txt, sizeof(txt), "%s", name);
-  if (sharp) txt[strlen(txt) - 1] = 0;   // el sostenido va en la segunda linea
+  if (sharp) txt[strlen(txt) - 1] = 0;   // the sharp goes on the second line
 
   canvas.fillRoundRect(1, 22, 33, 36, 4, lit ? accentTone(0.25f) : rgb(20, 22, 32));
   canvas.setTextDatum(middle_center);
@@ -2697,7 +2698,7 @@ static void drawNotePanel(uint16_t white, uint16_t grey) {
     }
   }
   if (row > 0) return;
-  // Notas que pone la armonia
+  // Notes added by the harmony
   canvas.setTextColor(lit ? accentTone(0.8f) : grey);
   for (int h = 0; h < uiHarm; h++) {
     int pc = shownMidi % 12;
@@ -2707,7 +2708,7 @@ static void drawNotePanel(uint16_t white, uint16_t grey) {
   }
 }
 
-// Columna derecha: cuanto pone la inclinacion en cada efecto
+// Right column: how much the tilt adds to each effect
 static void drawTilt(uint16_t grey) {
   if (!tiltOn || !tiltSeen) return;
   static const char* const names[3] = {"VIB", "WAH", "BRI"};
@@ -2728,7 +2729,7 @@ static void drawTilt(uint16_t grey) {
       int w = (int)(v * (float)wide + 0.5f);
       if (w > 0) canvas.fillRect(left, y + 10, w, 4, acc);
     } else {
-      // El brillo sube o baja desde el centro
+      // Brightness goes up or down from the centre
       int mid = left + wide / 2;
       int w = (int)(fabsf(v) * (float)(wide / 2) + 0.5f);
       if (w > 0) canvas.fillRect(v > 0.0f ? mid : mid - w, y + 10, w, 4, acc);
@@ -2737,7 +2738,7 @@ static void drawTilt(uint16_t grey) {
   }
 }
 
-// Lugar de una nota en la cinta; fuera de la octava actual se queda en el borde
+// Place of a note on the strip; outside the current octave it stays at the edge
 static int stripX(float midi) {
   float i = midi - (float)(12 * (uiOctave + 1));
   if (i < 0.0f) i = 0.0f;
@@ -2745,13 +2746,13 @@ static int stripX(float midi) {
   return 94 + (int)(i * 9.0f + 0.5f);
 }
 
-// Cinta de tono: el cursor viaja de una nota a otra a la vez que el sonido
+// Pitch strip: the cursor travels from note to note together with the sound
 static void drawGlideStrip(uint16_t white, uint16_t grey) {
   static const bool sharp[12] = {false, true, false, true, false, false, true, false, true, false, true, false};
   uint16_t acc = accentTone(1.0f);
   canvas.setFont(&fonts::Font0);
   canvas.setTextDatum(top_left);
-  // Armonia, en la columna izquierda
+  // Harmony, in the left column
   canvas.setTextColor(acc);
   canvas.drawString("m", 4, 91);
   canvas.setTextColor(uiHarm > 0 ? white : grey);
@@ -2801,7 +2802,7 @@ static void drawSoundRow(uint16_t bg, uint16_t grey, uint16_t panel) {
   }
 }
 
-// ---- Editor de sonidos
+// ---- Sound editor
 static void formatParam(const ParamDef& p, float v, char* txt, size_t cap) {
   float f = paramFrac(p, v);
   switch (p.kind) {
@@ -2825,7 +2826,7 @@ static void formatParam(const ParamDef& p, float v, char* txt, size_t cap) {
       snprintf(txt, cap, "%.1f", (double)v);
       break;
     case K_YES:
-      snprintf(txt, cap, "%s", v > 0.5f ? "SI" : "NO");
+      snprintf(txt, cap, "%s", v > 0.5f ? "YES" : "NO");
       break;
     default:
       snprintf(txt, cap, "%d%%", (int)(f * 100.0f + 0.5f));
@@ -2867,7 +2868,7 @@ static void drawEditor(uint16_t white, uint16_t grey, uint16_t panel) {
     canvas.setTextDatum(top_left);
     canvas.setTextColor(on ? white : grey);
     if (row == ROW_TYPE || row == ROW_COLOR) {
-      canvas.drawString(row == ROW_TYPE ? "Tipo" : "Color", 9, y + 2);
+      canvas.drawString(row == ROW_TYPE ? "Type" : "Colour", 9, y + 2);
       if (row == ROW_COLOR) {
         canvas.fillRoundRect(102, y + 2, 74, 8, 2, acc);
       } else {
@@ -2900,12 +2901,12 @@ static void drawFiles(uint16_t white, uint16_t grey, uint16_t panel) {
     canvas.setTextDatum(middle_center);
     canvas.setFont(&fonts::Font2);
     canvas.setTextColor(white);
-    canvas.drawString(cardOk ? "No hay archivos WAV" : "No hay tarjeta microSD", 120, 48);
+    canvas.drawString(cardOk ? "No WAV files" : "No microSD card", 120, 48);
     canvas.setFont(&fonts::Font0);
     canvas.setTextColor(grey);
-    canvas.drawString(cardOk ? "Copialos en la carpeta /sonidos" : "Ponla con tus WAV en /sonidos", 120, 70);
+    canvas.drawString(cardOk ? "Copy them to the /sounds folder" : "Insert one with your WAVs in /sounds", 120, 70);
     canvas.setTextColor(accentTone(1.0f));
-    canvas.drawString("ENTER: reintentar   DEL: volver", 120, 90);
+    canvas.drawString("ENTER: retry   DEL: back", 120, 90);
     return;
   }
   const int visible = 8;
@@ -2930,14 +2931,14 @@ static void drawFiles(uint16_t white, uint16_t grey, uint16_t panel) {
   drawScrollBar(fileTop, visible, wavCount);
 }
 
-// Figura musical con la cabeza centrada en (x, y)
+// Musical note with its head centred on (x, y)
 static void drawNoteShape(int x, int y, int dur, uint16_t ink, uint16_t back, bool big) {
   int rx = big ? 4 : 3;
   int ry = big ? 3 : 2;
   int stem = big ? 13 : 7;
   int flag = big ? 4 : 3;
   canvas.fillEllipse(x, y, rx, ry, ink);
-  if (dur >= 5) canvas.fillEllipse(x, y, rx - 2, ry - 1, back);   // blancas y redonda, huecas
+  if (dur >= 5) canvas.fillEllipse(x, y, rx - 2, ry - 1, back);   // half and whole notes, hollow
   if (dur < 7) canvas.drawFastVLine(x + rx, y - stem, stem, ink);
   if (dur <= 2) canvas.drawLine(x + rx, y - stem, x + rx + flag, y - stem + flag, ink);
   if (dur == 0) canvas.drawLine(x + rx, y - stem + flag, x + rx + flag, y - stem + 2 * flag, ink);
@@ -2956,10 +2957,10 @@ static void drawMelody(uint16_t white, uint16_t grey) {
     canvas.setTextDatum(middle_center);
     canvas.setFont(&fonts::Font2);
     canvas.setTextColor(white);
-    canvas.drawString("Toca el piano para escribir", 120, 42);
+    canvas.drawString("Play the piano to write", 120, 42);
     canvas.setFont(&fonts::Font0);
     canvas.setTextColor(grey);
-    canvas.drawString("; . eligen cuanto dura cada nota", 120, 62);
+    canvas.drawString("; . set how long each note lasts", 120, 62);
     return;
   }
 
@@ -2974,7 +2975,7 @@ static void drawMelody(uint16_t white, uint16_t grey) {
   if (melView > melCount - cells) melView = melCount - cells;
   if (melView < 0) melView = 0;
 
-  // La altura de cada nota sigue su tono dentro del rango de la melodia
+  // The height of each note follows its pitch within the range of the melody
   int lo = 127;
   int hi = 0;
   for (int i = 0; i < melCount; i++) {
@@ -3004,7 +3005,7 @@ static void drawMelody(uint16_t white, uint16_t grey) {
     if (m.midi == MEL_REST) {
       drawNoteShape(x + 14, 50, m.dur, rgb(74, 78, 98), cellBack, true);
       canvas.setTextColor(grey);
-      canvas.drawString("Pausa", x + 16, 66);
+      canvas.drawString("Rest", x + 16, 66);
     } else {
       int y = 60 - (int)(((float)m.midi - base) * 20.0f / (float)span + 0.5f);
       drawNoteShape(x + 14, y, m.dur, now ? white : acc, cellBack, true);
@@ -3017,7 +3018,7 @@ static void drawMelody(uint16_t white, uint16_t grey) {
     int x = left + (melCursor - melView) * cellW - 1;
     canvas.fillRect(x, 26, 2, 48, white);
   }
-  // Barra de posicion cuando no cabe entera
+  // Position bar for when it does not fit whole
   if (melCount > cells) {
     int w = 224 * cells / melCount;
     int x = left + (224 - w) * melView / (melCount - cells);
@@ -3035,9 +3036,9 @@ static void drawDurationRow(uint16_t bg, uint16_t panel) {
   }
 }
 
-// Solo en el editor de melodias, donde hace falta saber que nota es cada tecla
+// Only in the melody editor, where you need to know which note each key is
 static void drawPiano(uint16_t bg, uint16_t white) {
-  // Posicion de cada semitono: blancas 0-8, negras entre dos blancas
+  // Place of each semitone: white keys 0-8, black keys between two white ones
   static const int8_t slot[NOTE_KEYS]  = {0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9};
   static const bool black[NOTE_KEYS] = {false, true, false, true, false, false, true, false,
                                         true, false, true, false, false, true, false, true};
@@ -3076,27 +3077,27 @@ typedef const char* HintPage[8];
 
 static void drawHints(uint16_t grey) {
   static const HintPage spiroPages[5] = {
-    {"q", " glide ", "1-8 ,/", " sonido ", "zx", " oct ", "-=", " vol"},
-    {"b", " banco ", "r", " crear sonido", "", "", "", ""},
-    {"m", " armonia: suma un acorde", "", "", "", "", "", ""},
-    {"enter", " melodia ", "espacio", " oirla", "", "", "", ""},
-    {";.", " brillo ", "inclina", " efectos ", "v", " si/no", "", ""},
+    {"q", " glide ", "1-8 ,/", " sound ", "zx", " oct ", "-=", " vol"},
+    {"b", " bank ", "r", " make a sound", "", "", "", ""},
+    {"m", " harmony: adds a chord", "", "", "", "", "", ""},
+    {"enter", " melody ", "space", " play it", "", "", "", ""},
+    {";.", " bright ", "tilt", " effects ", "v", " on/off", "", ""},
   };
   static const HintPage melodyPages[5] = {
-    {"n", " pausa ", ",/", " mover ", ";.", " figura ", "90", " tempo"},
-    {"esp", " oir ", "del", " borra ", "c", " vaciar ", "enter", " volver"},
-    {"1-8", " sonido ", "zx", " oct ", "-=", " vol", "", ""},
-    {"b", " banco ", "r", " crear sonido", "", "", "", ""},
-    {"inclina", " efectos ", "v", " si/no ", "q", " glide ", "m", " arm"},
+    {"n", " rest ", ",/", " move ", ";.", " length ", "90", " tempo"},
+    {"space", " play ", "del", " delete ", "c", " clear ", "enter", " back"},
+    {"1-8", " sound ", "zx", " oct ", "-=", " vol", "", ""},
+    {"b", " bank ", "r", " make a sound", "", "", "", ""},
+    {"tilt", " effects ", "v", " on/off ", "q", " glide ", "m", " harm"},
   };
   static const HintPage editPages[3] = {
-    {";.", " elegir ", ",/", " cambiar ", "r", " listo", "", ""},
-    {"a-p", " tocar ", "enter", " cargar WAV", "", "", "", ""},
-    {"c", " borrar sonido ", "espacio", " oir melodia", "", "", "", ""},
+    {";.", " pick ", ",/", " change ", "r", " done", "", ""},
+    {"a-p", " play ", "enter", " load WAV", "", "", "", ""},
+    {"c", " delete sound ", "space", " play melody", "", "", "", ""},
   };
   static const HintPage filePages[2] = {
-    {";.", " elegir ", "enter", " cargar ", "del", " volver", "", ""},
-    {"r", " cerrar el editor", "", "", "", "", "", ""},
+    {";.", " pick ", "enter", " load ", "del", " back", "", ""},
+    {"r", " close the editor", "", "", "", "", "", ""},
   };
   canvas.setFont(&fonts::Font0);
   if (sayText) {
@@ -3155,16 +3156,16 @@ static void drawFrame() {
   canvas.pushSprite(0, 0);
 }
 
-// ---------------------------------------------------------------- Arranque
+// ---------------------------------------------------------------- Startup
 static void showStartError() {
   auto& d = M5Cardputer.Display;
   d.fillScreen(rgb(10, 11, 18));
   d.setTextDatum(middle_center);
   d.setFont(&fonts::Font2);
   d.setTextColor(rgb(240, 242, 250));
-  d.drawString("No hay memoria suficiente", 120, 56);
+  d.drawString("Not enough memory", 120, 56);
   d.setTextColor(rgb(255, 176, 64));
-  d.drawString("ENTER: reintentar", 120, 82);
+  d.drawString("ENTER: retry", 120, 82);
 }
 
 static bool startSynth() {
@@ -3194,7 +3195,7 @@ void setup() {
   applySound(0);
   applyGlide(GLIDE_DEFAULT);
   loadMelody();
-  // Una tecla que ya venia pulsada no cuenta hasta soltarla
+  // A key that was already held does not count until released
   for (int i = 0; i < EX_COUNT; i++) extraDown[i] = true;
   M5Cardputer.Speaker.begin();
   applyVolume();
@@ -3220,7 +3221,7 @@ void loop() {
   pumpKeys();
   if (pendingLoad) runPendingLoad();
   uint32_t now = millis();
-  // Se guarda sola en cuanto hay un momento de calma
+  // Saves itself as soon as there is a quiet moment
   if (melDirty && !seqActive && heldMask == 0 && now - melDirtyMs >= 700) saveMelody();
   if (userDirty && !seqActive && heldMask == 0 && now - userDirtyMs >= 700) saveUserSounds();
   if (now - lastFrameMs >= 33) {
@@ -3230,7 +3231,7 @@ void loop() {
     if (!melodyMode && !editMode) {
       updateSpectrum();
       updateSpiro();
-      pumpKeys();   // a mitad del cuadro, para que las notas respondan antes
+      pumpKeys();   // halfway through the frame, so the notes respond sooner
     }
     drawFrame();
   } else {
