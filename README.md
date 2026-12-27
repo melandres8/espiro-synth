@@ -21,7 +21,7 @@ Download the files from [Releases](https://github.com/melandres8/espiro-synth/re
 1. Copy `Espiro.bin` to the `/apps/` folder of a FAT32 microSD card.
 2. Turn the Cardputer on, press a key to open the [Launcher](https://github.com/bmorcelli/Launcher) menu and go to `SD`, `apps`, `Espiro`, `Install`.
 
-No card reader? In Launcher, open `WUI`, connect it to your Wi-Fi and open `http://launcher.local` on your computer. Upload `Espiro.bin` to the `apps` folder and continue from step 2.
+No card reader? In Launcher, open `WUI`, connect it to your Wi-Fi and open `http://launcher.local` on your computer. Log in with the user and password shown on the Cardputer's screen, upload `Espiro.bin` to the `apps` folder and continue from step 2.
 
 ### Over USB, without Launcher
 
@@ -29,8 +29,17 @@ No card reader? In Launcher, open `WUI`, connect it to your Wi-Fi and open `http
 
 You need [uv](https://docs.astral.sh/uv/). Replace `PORT` with yours (`/dev/cu.usbmodem…` on a Mac, `/dev/ttyACM0` on Linux, `COM3` on Windows).
 
+First, the backup:
+
 ```sh
-uvx esptool --port PORT read-flash 0 0x800000 backup.bin
+uvx esptool --chip esp32s3 --port PORT read-flash 0 0x800000 backup.bin
+```
+
+Go on only if it finished without errors and `backup.bin` is 8,388,608 bytes. Keep that file private: it can hold your Wi-Fi password and other keys saved on the device.
+
+Then install Espiro:
+
+```sh
 uvx esptool --chip esp32s3 --port PORT write-flash 0x0 Espiro-USB-full.bin
 ```
 
@@ -40,7 +49,7 @@ To go back to what you had:
 uvx esptool --chip esp32s3 --port PORT write-flash 0x0 backup.bin
 ```
 
-If the port does not show up, turn the Cardputer off, hold `G0` and plug the cable in.
+If the port does not show up, turn the Cardputer off, hold `G0` and plug the cable in. If Espiro does not start after installing, turn the Cardputer off and on without holding `G0`.
 
 ## Keys
 
